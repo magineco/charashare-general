@@ -767,6 +767,13 @@
     max-width:720px; width:100%; max-height:85vh; overflow:auto;
   }
   .modal-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  /* 「AIに相談する」の小窓 */
+  .modal-box.ai-consult-box{ max-width:560px; }
+  .ai-consult-box label{ margin-bottom:10px; }
+  .ai-consult-note{ margin:10px 0 0; }
+  textarea.ai-prompt-fallback{ margin-top:10px; max-height:180px; overflow:auto; }
+  .ai-consult-import{ border-top:1px solid var(--line); margin-top:18px; padding-top:14px; }
+  .ai-consult-import button{ margin-top:2px; }
   /* ゲート画面(トップ/一覧)。テンプレート編集画面・キャラクター編集画面等の
      「シート」画面とは別の、ログイン・新規作成・一覧選択だけを行う単純な画面。
      2026-09-18、フィフス版のログイン画面を参考に全面刷新した。以前は
@@ -1161,6 +1168,9 @@ const state = {
   dataListTsvEditing: {},
   tableEditing: {},
   refListModalOpen: false,
+  aiConsultOpen: false, // 「AIに相談する」の小窓(トップ画面・テンプレート編集画面)
+  aiConsult: {},        // 小窓に書いた内容(AI_CONSULT_FIELDSのkey→文字)。ページを開いている間だけ保つ
+  aiPromptFallback: '', // コピーできなかった時に、小窓に出す指示文
   randomConfirmOpen: false, // 「🎲ランダム（全て）」の確認ダイアログ
   randomResult: null, // 「🎲ランダム（全て）」の実行後の結果画面(表示する結果の配列。閉じるとnull)
   colorPanelOpen: false, // テンプレート編集画面(確認画面含む)での色調整パネル
@@ -2073,6 +2083,52 @@ function assertSafeTemplateIds(tpl){
   (tpl.chatOrder || []).forEach(id => checkId(id));
   return tpl;
 }
+// ファイルから読み込むテンプレートの形を整える・確かめる(2026-11-30。AIが作ったテンプレートや、手で直した
+// ファイルの読み込みに備える)。省略されただけの一覧は空で補い、形が違って画面が壊れるものは、場所を示して
+// 読み込みを拒否する(利用者が、そのままAIに伝えて直してもらえるように)。キーの意味(参照先の有無等)は
+// ここでは見ない(読み込んだ後に、シート上の参照エラーとして出る)
+function normalizeImportedTemplate(tpl){
+  const fail = (detail) => { throw new Error(`テンプレートの形が正しくありません（${detail}）。`); };
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const list = (obj, key, where) => {
+    if(obj[key] === undefined || obj[key] === null) obj[key] = [];
+    if(!Array.isArray(obj[key])) fail(`${where}の「${key}」が [ ] の形ではありません`);
+    return obj[key];
+  };
+  // { } の一覧。needIdなら、各要素に"id"が要る(無いと、値の保存先や参照先が決まらない)
+  const objList = (obj, key, where, needId) => {
+    const items = list(obj, key, where);
+    items.forEach((v, i) => {
+      if(!isObj(v)) fail(`${where}の「${key}」の${i + 1}番目が { } の形ではありません`);
+      if(needId && !v.id) fail(`${where}の「${key}」の${i + 1}番目に「id」がありません`);
+    });
+    return items;
+  };
+  const checkFields = (obj, where) => objList(obj, 'fields', where, true).forEach(f => {
+    const at = `項目「${f.label || f.id}」`;
+    ['options', 'terms', 'match'].forEach(k => { if(f[k] !== undefined && !Array.isArray(f[k])) fail(`${at}の「${k}」が [ ] の形ではありません`); });
+    if(f.match) objList(f, 'match', at);
+    // 計算の項は { }。集計の古い形式(項目のidの文字列)は、そのまま通す(normalizeLegacyAggregateTerms参照)
+    if(f.terms && !f.terms.every(t => isObj(t) || (f.refType === 'aggregateSum' && typeof t === 'string'))) fail(`${at}の「terms」の中身が { } の形ではありません`);
+  });
+  if(!isObj(tpl) || !Array.isArray(tpl.sections)) fail('「sections」がありません');
+  if(!isObj(tpl.meta)) tpl.meta = {};
+  objList(tpl, 'sections', 'テンプレート', true).forEach(sec => {
+    const where = `カテゴリー「${sec.label || sec.id}」`;
+    if(sec.imageArea && !(isObj(sec.imageArea) && sec.imageArea.id)) fail(`${where}の「imageArea」に「id」がありません`);
+    checkFields(sec, where);
+    objList(sec, 'sets', where, true).forEach(st => checkFields(st, `表形式「${st.label || st.id}」`));
+  });
+  objList(tpl, 'dataLists', 'テンプレート', true).forEach(dl => {
+    const where = `データリスト「${dl.label || dl.id}」`;
+    list(dl, 'conditionColumns', where);
+    list(dl, 'contentColumns', where);
+    objList(dl, 'rows', where);
+  });
+  objList(tpl, 'chatFreeTexts', 'テンプレート', true);
+  if(tpl.chatOrder !== undefined) list(tpl, 'chatOrder', 'テンプレート');
+  return tpl;
+}
 // 削除前の確認ダイアログをここに一本化する(deleteDriveFile/removeSetRow/
 // removeDataList/removeChatFreeText等、削除系の関数はすべてここを通す)。
 // hasContentをfalseで渡すと(実質的に失われる入力が無いと呼び出し側が
@@ -2819,6 +2875,8 @@ function render(opts){
   navTrackScreen();
   if(state.screen !== 'browse') browseScrollTarget = null;
   const toTop = (lastRenderedScreen !== null && lastRenderedScreen !== state.screen) || !!(opts && opts.scrollTop);
+  // 「AIに相談する」の小窓は、画面が切り替わったら閉じる(書いた内容は残る)
+  if(lastRenderedScreen !== null && lastRenderedScreen !== state.screen) state.aiConsultOpen = false;
   lastRenderedScreen = state.screen;
   syncUrlWithScreen(toTop);
   const app = document.getElementById('app');
@@ -2832,8 +2890,12 @@ function render(opts){
     // 何も表示されないまま原因不明になってしまうため、ここでも出す
     // (2026-09-21、assertSafeTemplateIds()の拒否メッセージが表示され
     // ていなかったことをきっかけに発見・修正)。
-    app.innerHTML = renderLoadErrorBanner() + renderGateScreen();
+    // 小窓を開いている間の再描画(ページを開いた直後の、ログインの復元等)で、入力中の欄を失わないようにする
+    const restoreGateFocus = state.aiConsultOpen ? captureActiveFieldFocus(app) : null;
+    app.innerHTML = renderLoadErrorBanner() + renderGateScreen() + renderAiConsultModal();
     applyTemplateColors(true);
+    if(state.aiConsultOpen) app.querySelectorAll('textarea').forEach(autoResizeTextarea);
+    if(restoreGateFocus) restoreGateFocus();
     if(toTop) window.scrollTo(0, 0);
     alignBrowseScroll();
     return;
@@ -2886,6 +2948,7 @@ function render(opts){
     renderRandomConfirmModal() +
     renderRandomResultModal() +
     renderCcfoliaExportModal() +
+    renderAiConsultModal() +
     (isCharacterScreen ? renderFloatingChatPalette() : '');
   ccfoliaRenderRows = undefined; ccfoliaRenderSetRows = undefined; ccfoliaRowMap = null;
   applyTemplateColors(false);
@@ -3005,9 +3068,7 @@ function handleImportAnyJsonFile(input){
     try{
       const parsed = JSON.parse(reader.result);
       if(Array.isArray(parsed.sections)){
-        parsed.dataLists = parsed.dataLists || [];
-        parsed.chatFreeTexts = parsed.chatFreeTexts || [];
-        state.template = assertSafeTemplateIds(parsed);
+        state.template = assertSafeTemplateIds(normalizeImportedTemplate(parsed));
         detachTemplateFromDrive();
         state.character = blankCharacter();
       } else if(parsed.values !== undefined){
@@ -3073,6 +3134,7 @@ function renderTopScreen(){
         <button onclick="startNewTemplateNoLogin()">ログインなしで作る</button>
         <button onclick="document.getElementById('gate-tpl-file').click()">読み込みして開く</button>
         <input id="gate-tpl-file" type="file" accept="application/json" style="display:none" onchange="handleImportTemplateFile(this)">
+        <button onclick="toggleAiConsult()">AIに相談する</button>
       </div>
       <p class="gate-lead">サーバー準備不要、コーディング不要<br>『配置の変更』『数式の設定』『カラーリングの調整』『チャットパレット設定』が可能<br>Googleアカウントでログインすれば、あなたのGoogle Driveに保存・共有もできます。</p>
     </div>
@@ -3595,7 +3657,8 @@ function renderToolbar(){
     ${randomAllButtonHtml()}
     ${ccfoliaSetupActive() ? '' : `<button onclick="toggleDataListModal()">データリストを編集</button>
     <button onclick="toggleRefListModal()">参照を一覧で確認</button>
-    <button class="${state.colorPanelOpen ? 'share-btn' : ''}" onclick="toggleColorPanel()">シートの色を変更</button>`}
+    <button class="${state.colorPanelOpen ? 'share-btn' : ''}" onclick="toggleColorPanel()">シートの色を変更</button>
+    <button onclick="toggleAiConsult()">AIに相談する</button>`}
     ${ccfoliaToolbarButtonHtml()}
   </div>
   ${renderInlineSharePanel('template')}`;
@@ -7469,6 +7532,225 @@ function setAggregateSource(id, fromDataList){
   render();
 }
 
+/* ---------- AIに相談する(2026-11-30) ----------
+ * 利用者が自分で使っているAI(チャット)に、新しいテンプレートを作ってもらうための指示文を組み立てる。
+ * このアプリからは、何も外部へ送らない(指示文をコピーして、利用者がAIに貼る)。AIが返したJSONは、
+ * 小窓内の「テンプレートを読み込み」(他の画面のものと同じ動き)で読み込む。
+ * AI_PROMPT_SPECは、テンプレートJSONの書き方の説明書。テンプレートの形(キー・参照の種類・参照できる範囲等)を
+ * 変えた時は、ここも合わせて直すこと(String.rawなので、\tや\nは文字のまま指示文に入る) */
+const AI_FENCE = '```';
+const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシートを作るツール「キャラシェア・ジェネラル」のテンプレートを作る担当です。
+末尾の「作りたいシート」と添付した資料をもとに、テンプレートのJSONを作ってください。
+
+# 進め方
+1. 作るのに必要な情報が足りなければ、JSONを作る前に質問してください（一度に5つまで）。
+2. 次の順で出力してください。
+   (1) テンプレート全体のJSON（コードブロック1つ。ファイルを作れる場合は、.json ファイルでも渡す）
+   (2) データリストの表（行が多くてJSONから省いた場合だけ）
+   (3) 確認してほしいこと（推測した点、手入力にした点、再現できなかった点）を短い箇条書き
+3. 直しを頼まれたら、全体のJSONを出し直してください。直す所以外は変えず、"id" は変えないでください（変えると、作成済みのキャラクターの値が引き継がれません）。
+
+# 守ること
+- 資料にないルール・数値・項目を作らないでください。
+- 資料の読み物やルール解説の文章は写さず、シートに必要な項目名・数値・計算だけを使ってください。
+- この説明にないキーや機能は使わないでください。表せない計算は、手で入力する項目にして (3) に書いてください。
+- JSONにはコメントや末尾のカンマを入れないでください。
+
+# 全体の形
+{
+  "meta": { "name": "システム名" },
+  "sections": [ カテゴリー ],
+  "dataLists": [ データリスト ],
+  "chatOrder": [ チャットパレットに出す順の id ],
+  "chatFreeTexts": []
+}
+"id" は半角英数字と _ - だけで書き、テンプレート全体で重複させないでください（例: sec_basic, f_hp, set_items, dl_race）。
+
+# カテゴリー（sections の中身）
+{ "id": "sec_basic", "label": "基本情報", "columns": 4, "fields": [], "sets": [] }
+- columns: 横に並べる列数（1〜10）。fields と sets は、空でも必ず書く
+- 任意: "collapsible": true（折りたためる）、"initialCollapsed": true（最初は閉じる）
+- 任意: "imageArea": { "id": "img_basic" }（キャラクターの画像を置く場所。1カテゴリーに1つ）
+- 任意: "order": ["f_name", "set_items", "f_total"]（項目と表形式を混ぜて並べる順。無ければ、項目、表形式の順）
+
+# 項目（fields の中身）
+共通: "id", "label"（表示名）, "type", "kind"
+任意: "span"（使う列数。0 は横幅いっぱい。省略は 1）、"prefix" / "suffix"（入力欄の前後に出す文字。30字まで。table には付けられない）
+
+## 入力する項目（"kind": "input"）
+- 1行の文字: "type": "string"　任意: "defaultValue", "placeholder"
+- 複数行の文字: "type": "multiline", "minRows": 3
+- 数値: "type": "number"　任意: "defaultValue": 0
+- チェックボックス: "type": "boolean"　任意: "defaultValue": true、"checkboxCount": 3（1つの欄に並べる数。計算ではチェックした数になる）
+- 選ぶ: "type": "list", "options": ["戦士", "術師"]　任意: "defaultValue"、"allowCustomInput": true（自由入力も可）、"randomButton": true（ランダムで選ぶボタン。同じ値を複数並べると出やすくなる）
+- 自由な表: "type": "table"　任意: "defaultValue": "見出し1\t見出し2\n値1\t値2"
+
+## 自動で決まる項目（"kind": "ref", "type": "number"。結果が文字でも "number"）
+- 計算式
+  "refType": "formula", "terms": [ { "op": null, "field": "f_str" }, { "op": "×", "value": 3 } ]
+  - 最初の項の op は null。2つ目以降は "+" "-" "×" "÷↑"（割って切り上げ） "÷↓"（割って切り捨て） "%"（余り）
+  - 各項は "field"（項目の id）か "value"（数値）のどちらか一方
+  - × ÷ % を先に、+ - を後に計算する。かっこ・最大・最小・条件分岐・ダイスは使えない。かっこが必要なら、途中の計算を別の項目にする
+- データリストから引く
+  "refType": "lookup", "dataList": "dl_race", "match": [ { "key": "名前", "field": "f_race" } ], "output": "体力補正"
+  - key は条件列の名前。条件をすべて満たす最初の行の、output の列を表示する
+- 表形式の合計
+  "refType": "aggregateSum", "set": "set_items", "terms": [ { "op": null, "field": "it_weight" }, { "op": "×", "field": "it_count" } ]
+  - terms は1行ぶんの計算で、その表の中の項目と数値を使う。全部の行の結果を合計する
+
+## データリストの行から選ぶ項目
+"type": "list", "kind": "ref", "refType": "listFilter", "dataList": "dl_race", "optionLabel": "名前", "match": []
+- optionLabel: 選択肢に出す列
+- match: 絞り込み条件 [ { "key": "条件列", "field": "項目の id" } ]。空なら全部の行から選べる
+
+## 飾り（fields の中に置く。値は持たない）
+- 区切り線: { "id": "d_1", "kind": "divider", "label": "" }
+- 説明文: { "id": "t_1", "kind": "text", "label": "", "text": "文章" }
+
+# 表形式（sets の中身。行を繰り返す表）
+{ "id": "set_items", "label": "持ち物", "fields": [ 項目 ] }
+- 中の項目の書き方は上と同じ。"span" の代わりに "width"（列の太さ。1以上）
+- 任意: "initialRows": 3（最初の行数。0〜50）
+- 行数を固定する場合: "fixedRows": true, "initialRows": 3, "rowLabels": ["頭", "胴", "足"]（行の見出し）
+- 1行を2段にする場合: 中の fields の区切りたい位置に { "id": "br_1", "kind": "break", "label": "" }
+
+# 参照できる範囲
+- カテゴリー直下の項目は、カテゴリー直下の項目を参照できる（別のカテゴリーでもよい）
+- 表形式の中の項目は、同じ行の項目と、カテゴリー直下の項目を参照できる
+- 表の外から表の中の値を使えるのは、合計（aggregateSum）だけ
+- 参照を一周させない（A が B を使い、B が A を使う、は不可）
+
+# データリスト（dataLists の中身）
+{ "id": "dl_race", "label": "種族", "conditionColumns": ["名前"], "contentColumns": ["体力補正"], "rows": [ { "名前": "人間", "体力補正": 0 } ] }
+- conditionColumns: 検索の条件に使う列。contentColumns: 取り出す列。列名は重複させない
+- 行が20行を超える場合は "rows": [] にして、(2) でタブ区切りの表をコードブロックで出力する。1行目は列名で、条件列の名前の先頭にだけ _ を付ける（この例では「_名前」と「体力補正」をタブで区切る）
+
+# チャットパレット（任意）
+- 出したい項目に "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" を付け、その id を chatOrder に並べる
+- [この値] は項目の値、[ラベル名] は項目の表示名。表形式の中では、[#1] が同じ行の1列目の値、[#0] が行番号
+- ダイスの式と説明の間は、半角スペースで区切る
+- 固定の1行（見出しなど）は、chatFreeTexts に { "id": "ct_1", "text": "//---判定" } を入れ、その id を chatOrder に並べる
+
+# 見本
+${AI_FENCE}json
+{
+  "meta": { "name": "見本システム" },
+  "sections": [
+    {
+      "id": "sec_basic", "label": "基本情報", "columns": 4, "imageArea": { "id": "img_basic" },
+      "fields": [
+        { "id": "f_name", "label": "名前", "type": "string", "kind": "input", "span": 2 },
+        { "id": "f_race", "label": "種族", "type": "list", "kind": "ref", "refType": "listFilter", "dataList": "dl_race", "optionLabel": "名前", "match": [], "span": 2 },
+        { "id": "f_str", "label": "体力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" },
+        { "id": "f_int", "label": "知力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" },
+        { "id": "f_raceBonus", "label": "種族の補正", "type": "number", "kind": "ref", "refType": "lookup", "dataList": "dl_race", "match": [ { "key": "名前", "field": "f_race" } ], "output": "体力補正" },
+        { "id": "f_hp", "label": "HP", "type": "number", "kind": "ref", "refType": "formula", "terms": [ { "op": null, "field": "f_str" }, { "op": "×", "value": 3 }, { "op": "+", "field": "f_raceBonus" } ] }
+      ],
+      "sets": []
+    },
+    {
+      "id": "sec_items", "label": "持ち物", "columns": 2,
+      "fields": [
+        { "id": "f_totalWeight", "label": "重さの合計", "type": "number", "kind": "ref", "refType": "aggregateSum", "set": "set_items", "terms": [ { "op": null, "field": "it_weight" }, { "op": "×", "field": "it_count" } ] }
+      ],
+      "sets": [
+        {
+          "id": "set_items", "label": "持ち物リスト", "initialRows": 2,
+          "fields": [
+            { "id": "it_name", "label": "品名", "type": "string", "kind": "input", "width": 3 },
+            { "id": "it_weight", "label": "重さ", "type": "number", "kind": "input", "defaultValue": 0 },
+            { "id": "it_count", "label": "個数", "type": "number", "kind": "input", "defaultValue": 1 }
+          ]
+        }
+      ],
+      "order": ["set_items", "f_totalWeight"]
+    }
+  ],
+  "dataLists": [
+    { "id": "dl_race", "label": "種族", "conditionColumns": ["名前"], "contentColumns": ["体力補正"], "rows": [ { "名前": "人間", "体力補正": 0 }, { "名前": "ドワーフ", "体力補正": 2 } ] }
+  ],
+  "chatOrder": ["f_str", "f_int"],
+  "chatFreeTexts": []
+}
+${AI_FENCE}
+`;
+// 小窓の欄。資料(ルールブック・キャラクターシートの原型)があればAIが読み取るので、大まかな指示を書く欄だけにした(2026-12-01)
+const AI_CONSULT_FIELDS = [
+  { key: 'request', label: 'AIへの指示（任意）', placeholder: '例: 添付したキャラクターシートを再現してください。持ち物の重さの合計も出したい', rows: 4 },
+];
+// 指示文 = 説明書 + 小窓に書いた内容
+function buildAiPrompt(){
+  const request = AI_CONSULT_FIELDS
+    .map(d => String(state.aiConsult[d.key] || '').trim())
+    .filter(Boolean)
+    .join('\n\n') || '（指示はありません。添付した資料をもとに作ってください。資料が無い場合は、どんなシートを作りたいかを最初に質問してください）';
+  return `${AI_PROMPT_SPEC}\n# 作りたいシート\n${request}\n`;
+}
+function toggleAiConsult(){
+  state.aiConsultOpen = !state.aiConsultOpen;
+  state.aiPromptFallback = '';
+  render({ skipDirty: true });
+}
+// 欄に書くたびに控える(描き直さない)。コピーできずに指示文を出している時は、その中身も追従させる
+function setAiConsultValue(key, value){
+  state.aiConsult[key] = value;
+  const box = document.querySelector('.ai-prompt-fallback');
+  if(state.aiPromptFallback && box){ state.aiPromptFallback = buildAiPrompt(); box.value = state.aiPromptFallback; }
+}
+function copyAiPrompt(btn){
+  const text = buildAiPrompt();
+  const done = () => {
+    btn.textContent = 'コピーしました';
+    setTimeout(() => { btn.textContent = '指示文をコピー'; }, 1200);
+  };
+  // コピーできない時は、小窓に指示文を出して、手でコピーしてもらう(描き直すと小窓の先頭に戻るので、直接出す)
+  const fail = () => {
+    state.aiPromptFallback = text;
+    const area = document.querySelector('.ai-prompt-fallback-area');
+    if(!area) return;
+    area.hidden = false;
+    const box = area.querySelector('.ai-prompt-fallback');
+    box.value = text;
+    box.style.height = ''; // 隠れている間の自動の高さ調整(0px)を戻す
+    box.focus();
+    box.select();
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+  else fail();
+}
+function renderAiConsultModal(){
+  if(!state.aiConsultOpen || !(state.screen === 'top' || state.screen === 'templateEditor')) return '';
+  const fieldsHtml = AI_CONSULT_FIELDS.map(d => {
+    const val = String(state.aiConsult[d.key] || '');
+    const attrs = `placeholder="${escAttr(d.placeholder)}" maxlength="2000"`;
+    // textareaの直後の改行は1つ無視されるので、身代わりの改行を入れる(先頭の改行を保つため)
+    return `<label><span>${esc(d.label)}</span>${d.rows
+      ? `<textarea rows="${d.rows}" ${attrs} oninput="setAiConsultValue('${d.key}',this.value);autoResizeTextarea(this)">\n${esc(val)}</textarea>`
+      : `<input type="text" ${attrs} value="${escAttr(val)}" oninput="setAiConsultValue('${d.key}',this.value)">`}</label>`;
+  }).join('');
+  return `<div class="modal-backdrop" onclick="toggleAiConsult()">
+    <div class="modal-box ai-consult-box" onclick="event.stopPropagation()">
+      <div class="modal-head"><strong>AIに相談する</strong><button class="icon-btn" onclick="toggleAiConsult()">×</button></div>
+      <div class="modal-body">
+        <p class="muted small">新しいテンプレートを、お使いのAI（チャット）に作ってもらうための指示文を作ります。ルールブックやキャラクターシートの原型などの資料があれば、AIが読み取るので、細かな設定を書く必要はありません。</p>
+        ${fieldsHtml}
+        <button class="share-btn" onclick="copyAiPrompt(this)">指示文をコピー</button>
+        <p class="muted small ai-consult-note">コピーした指示文をAIに貼り付けて送ってください。キャラクターシートの画像や資料があれば、一緒に渡してください。指示文や資料は、お使いのAIサービスに送られます（キャラシェアからは送りません）。資料の利用条件もご確認ください。</p>
+        <div class="ai-prompt-fallback-area" ${state.aiPromptFallback ? '' : 'hidden'}>
+          <p class="small ai-consult-note">コピーできませんでした。手動で下のテキストエリアから選択してコピーしてください。</p>
+          <textarea class="ai-prompt-fallback" rows="6" readonly>\n${esc(state.aiPromptFallback)}</textarea>
+        </div>
+        <div class="ai-consult-import">
+          <h3>AIの返答を読み込む</h3>
+          <p class="muted small">AIが返したテンプレートを「.json」のファイルとして保存し、読み込みます（ファイルで受け取れない場合は、メモ帳に貼り付けて、名前の最後を .json にして保存します）。データリストの表が別に返ってきた場合は、読み込んだ後に「データリストを編集」で貼り付けます。</p>
+          <button onclick="document.getElementById('ai-tpl-file').click()">テンプレートを読み込み</button>
+          <input id="ai-tpl-file" type="file" accept="application/json" style="display:none" onchange="handleImportTemplateFile(this)">
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
 /* ---------- 参照の一覧(モーダル、読み取り専用) ---------- */
 // 参照先の種類には制限を設けていないため(前述の「参照・計算のルール」
 // 参照)、テンプレート内にどんな依存関係が張られているかを一望できる
@@ -7938,9 +8220,8 @@ function handleImportTemplateFile(input){
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      state.template = assertSafeTemplateIds(JSON.parse(reader.result));
-      state.template.dataLists = state.template.dataLists || [];
-      state.template.chatFreeTexts = state.template.chatFreeTexts || [];
+      state.template = assertSafeTemplateIds(normalizeImportedTemplate(JSON.parse(reader.result)));
+      state.aiConsultOpen = false; // 「AIに相談する」の小窓から読み込んだ時は、閉じて結果を見せる
       // シートの描画は常にキャラクター側のデータを参照するため必ず
       // 用意する。別のテンプレートに切り替えるので以前のキャラクターの
       // 値は引き継がず空にする。
