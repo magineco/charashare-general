@@ -20,8 +20,23 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  // テスト環境(general-test)は計測しない(2026-12-01)。本番と同じコードのまま、パスで見分けて止める
+  if(location.pathname.indexOf('/general-test/') !== -1) window['ga-disable-G-SZMJF3B3W0'] = true;
+  // 共有リンクのトークンはGoogle Analyticsへ送らない(プライバシーポリシーの(6)のとおり)。GA4はpage_pathではなく
+  // page_location(URL全体)を記録するため、page_pathの指定だけではトークンが送られていた(2026-12-01に判明)。
+  // URLからクエリを外して渡す。広告・投稿の効果を見るためのutm_*だけは残す
+  function gaPageLocation(){
+    var keep = [];
+    try{ new URLSearchParams(location.search).forEach(function(v, k){ if(/^utm_/.test(k)) keep.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)); }); }catch(e){}
+    return location.origin + location.pathname + (keep.length ? '?' + keep.join('&') : '');
+  }
   gtag('js', new Date());
-  gtag('config', 'G-SZMJF3B3W0', { page_path: location.pathname });
+  gtag('set', { page_location: gaPageLocation() });
+  gtag('config', 'G-SZMJF3B3W0', { page_path: location.pathname, page_location: gaPageLocation() });
+  // 成果になる操作(GA4のキーイベントにする、2026-12-01)。個人・キャラクターを特定できる値(名前・ファイルID・トークン)は入れない
+  function trackEvent(name, params){
+    try{ var p = { system: 'general', page_location: gaPageLocation() }; for(var k in (params || {})) p[k] = params[k]; gtag('event', name, p); }catch(e){}
+  }
 </script>
 <script>
   // 広告(Auto ads)は、テンプレート・キャラクターの内容(利用者が作った
@@ -1440,6 +1455,7 @@ async function saveTemplateToDrive(){
     }
     state.dirty = false;
     setStatus('テンプレートをDriveに保存しました。', 'ok');
+    trackEvent('save_to_drive', { content_type: 'template' });
   }catch(e){
     console.error(e);
     setStatus(e.message, 'err');
@@ -1818,6 +1834,7 @@ async function saveCharacterToDrive(){
     }
     state.dirty = false;
     setStatus('キャラクターをDriveに保存しました。', 'ok');
+    trackEvent('save_to_drive', { content_type: 'character' });
   }catch(e){
     console.error(e);
     setStatus(e.message, 'err');
@@ -1880,6 +1897,7 @@ async function shareTemplate(){
     state.templateShared = true;
     state.templateShareUrl = templateShareUrlFor(state.templateShareToken);
     setStatus('共有リンクを作成しました。', 'ok');
+    trackEvent('create_share_link', { content_type: 'template' });
   }catch(e){
     console.error(e);
     setStatus(e.message, 'err');
@@ -1952,6 +1970,7 @@ async function shareCharacter(){
     });
     state.characterShared = true;
     setStatus('共有リンクを作成しました。', 'ok');
+    trackEvent('create_share_link', { content_type: 'character' });
   }catch(e){
     console.error(e);
     setStatus(e.message, 'err');
@@ -5840,6 +5859,7 @@ function openCcfoliaExport(){
   state.ccfoliaExport = { data: obj.data, json };
   state.ccfoliaExportOpen = true;
   state.ccfoliaCopyResult = '';
+  trackEvent('export_ccfolia', { content_type: 'character' });
   render({ skipDirty: true });
   p.then(ok => {
     state.ccfoliaCopyResult = ok ? 'ok' : 'ng';
