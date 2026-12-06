@@ -915,6 +915,17 @@
      優先させている。 */
   .char-list-table tbody tr:hover, .tpl-list-table tbody tr:hover{ background:var(--line); }
   .dl-tsv-hint{ margin:4px 0 8px; }
+  /* 連携用設定(2026-12-04): 項目ごとの印(チャットパレット・外部連携)と、右のパネルの区切り */
+  .play-badges{ display:inline-flex; gap:3px; margin-left:6px; vertical-align:middle; flex-wrap:wrap; }
+  .play-badge{ font-size:0.72rem; line-height:1.4; padding:0 6px; border-radius:4px; border:1px solid var(--line); color:var(--muted); background:transparent; white-space:nowrap; font-weight:400; }
+  .play-badge.is-on{ border-color:var(--accent); color:var(--accent); }
+  .play-badge.is-off{ opacity:0.7; }
+  .play-sec{ border-top:1px solid var(--line); padding:10px 0 4px; margin-top:8px; }
+  .play-sec > h3{ margin:0 0 6px; font-size:0.95rem; color:var(--accent); }
+  .play-nav{ display:flex; gap:8px; margin:12px 0 4px; }
+  .play-nav button{ flex:1 1 0; }
+  .play-chat-out{ font-family:'IBM Plex Mono',monospace; font-size:0.85rem; background:var(--surface-2); border:1px solid var(--line); border-radius:6px; padding:6px 8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .play-warn{ color:var(--danger); font-size:0.85rem; }
   .ref-list-error{ color:var(--danger); }
 
   /* chat palette */
@@ -941,9 +952,24 @@
      min-height側の1.5行に底上げされ、改行を含む(2行分必要になる)
      場合はautoResizeTextareaが実際の内容の高さまで伸ばすため、
      明確に高さの差が出て見分けられるようになる。 */
-  .chat-freetext-input{ min-height:calc(2.25em + 12px); }
+  /* 2026-12-06、利用者の指示で、空欄の高さを1.5行分から1行分に戻した(出力の例の欄が「（改行だけの行）」と出すので、
+     空欄と改行だけの行は、右の例で見分けられる)。上の説明は、1.5行分にしていた時の経緯 */
+  .chat-freetext-input{ min-height:calc(1.5em + 12px); box-sizing:border-box; } /* 1行の入力欄(出力形式の欄)と同じ高さ(行の高さ1.5em+上下の余白と枠) */
   .mode-edit .chat-line-text{ opacity:0.8; }
   .chat-line-group{ display:flex; align-items:flex-start; gap:8px; }
+  /* 並べ替えの一覧(2026-12-06): 名称 ／ 出力形式(書き換えられる) ／ 出力の例 の3列 */
+  .chat-line-cols{ display:grid; grid-template-columns:minmax(80px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr) 36px; align-items:start; }
+  .chat-line-cols > .remove-row-btn, .chat-line-cols > .chat-line-action{ justify-self:end; }
+  .chat-line-cols .chat-line-label{ min-width:0; overflow-wrap:anywhere; padding-top:6px; }
+  .chat-line-cols .chat-fmt{ width:100%; min-width:0; box-sizing:border-box; }
+  .chat-example{ font-family:'IBM Plex Mono',monospace; white-space:pre-wrap; overflow-wrap:anywhere; padding:6px 8px; border:1px dashed var(--line); border-radius:6px; color:var(--text); min-height:1.6em; }
+  .chat-cols-head{ display:grid; grid-template-columns:minmax(80px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr) 36px; gap:8px; color:var(--muted); font-size:0.85rem; padding:0 0 4px; }
+  .chat-cols-head-group .chat-line-move{ visibility:hidden; }
+  @media (max-width:720px){
+    .chat-line-cols{ grid-template-columns:1fr; }
+    .chat-cols-head-group{ display:none; }
+    .chat-line-cols .chat-fmt::before{ content:''; }
+  }
   .chat-line-rows{ flex:1 1 auto; min-width:0; }
   .chat-line-move{ display:flex; align-items:center; gap:4px; flex:0 0 auto; padding-top:6px; }
   /* ドラッグハンドルの汎用スタイル。チャットパレット・インプットセットの
@@ -2954,7 +2980,7 @@ function render(opts){
   // インライン表示するが、キャラクター編集/表示画面ではフローティング
   // 表示に統一する(ボタンで開閉、枠外クリックで閉じる)。
   const isCharacterScreen = state.screen === 'characterEditor' || state.screen === 'characterView';
-  const inlineChatPalette = ccfoliaSetupActive() ? renderCcfoliaPreview() : (isCharacterScreen ? '' : renderChatPalette());
+  const inlineChatPalette = ccfoliaSetupActive() ? renderChatPalette() + renderCcfoliaPreview() : (isCharacterScreen ? '' : renderChatPalette());
   app.innerHTML =
     renderToolbar() +
     renderLoadErrorBanner() +
@@ -3619,6 +3645,7 @@ function renderToolbar(){
       ${statusHtml}
       ${chatBtn}
       <button onclick="openCcfoliaExport()">ココフォリアに出力</button>
+      <button onclick="exportUdonarium()">ユドナリウムに出力</button>
     </header>`;
   }
   const authHtml = state.accessToken
@@ -3644,6 +3671,7 @@ function renderToolbar(){
     <div class="toolbar-row">
       ${chatBtn}
       <button onclick="openCcfoliaExport()">ココフォリアに出力</button>
+      <button onclick="exportUdonarium()">ユドナリウムに出力</button>
       ${randomAllButtonHtml()}
       <button onclick="document.getElementById('char-file').click()">キャラクターを読み込み</button>
       <input id="char-file" type="file" accept="application/json" style="display:none" onchange="handleImportCharacterFile(this)">
@@ -3786,7 +3814,7 @@ function renderInlineSharePanel(kind){
 function frameAttrs(kind, id){
   // ココフォリア連携の設定画面: カテゴリー直下のインプットだけ、クリックで扱いを決める
   if(ccfoliaSetupActive()){
-    if(kind === 'field' && ccfoliaRowMap && ccfoliaRowMap.has(id)) return `data-frame-id="${id}" onclick="selectCcfoliaField(event,${jsArg(id)})"`;
+    if(kind === 'field' && playPickable(findFrame('field', id))) return `data-frame-id="${id}" onclick="selectCcfoliaField(event,${jsArg(id)})"`;
     if(kind === 'section') return `data-frame-id="${id}" onclick="selectCcfoliaSection(event,${jsArg(id)})"`;
     return '';
   }
@@ -4117,7 +4145,7 @@ function renderFieldFrame(f, rowScope, containerCols){
     ? ` ondragover="handleFieldDragOver(event,'${f.id}')" ondrop="handleFieldDrop(event,'${f.id}')"`
     : '';
   return `<${tag} class="frame-field ${selected ? 'is-selected' : ''} ${broken ? 'is-broken' : ''}"${forAttr} ${frameAttrs('field', f.id)}${spanStyle}${dragTargetAttrs}>
-    <span class="field-label-row"><span class="field-label-left">${dragHandle}<span class="field-label">${esc(f.label)}</span>${randomBtn}${ccfoliaBadgeHtml(f)}</span>${tsvCopyBtn}</span>
+    <span class="field-label-row"><span class="field-label-left">${dragHandle}<span class="field-label">${esc(f.label)}</span>${randomBtn}${playBadgesHtml(f)}</span>${tsvCopyBtn}</span>
     ${renderFieldInput(f, rowScope)}
   </${tag}>`;
 }
@@ -4564,12 +4592,12 @@ function renderSetFrame(set){
     const tc = setTableCols(set);
     // ココフォリア連携の設定画面(2026-11-21): 行数を固定した表形式は、列(見出し・各セル)をクリックして、ココフォリアでの扱いを決める。
     // 選んだ列・指した列は、編集中の表と同じ、見出しから最後の行まで通る1つの枠(.set-table-framed)で囲む
-    const cfCols = ccfoliaSetupActive() && !!set.fixedRows && !!ccfoliaRowMap;
+    const cfCols = ccfoliaSetupActive() && !!ccfoliaRowMap; // 連携用設定: どの表形式の列も選べる(外部連携は、行数を固定したものだけ)
     const headerCells = (tc.left ? spacerCell : '') + firstLine.map(f => {
-      const cf = cfCols && ccfoliaRowMap.has(f.id);
+      const cf = cfCols && playPickable(f);
       const picked = cf && state.selection && state.selection.kind === 'field' && state.selection.id === f.id;
       const pick = cf ? ` data-frame-id="${f.id}" onclick="selectCcfoliaField(event,${jsArg(f.id)})"` : '';
-      return `<span class="set-cell-label${isFieldReferenceBroken(f) ? ' is-broken' : ''}${picked ? ' is-selected' : ''}"${pick}>${esc(f.label)}${cf ? ccfoliaBadgeHtml(f) : ''}</span>`;
+      return `<span class="set-cell-label${isFieldReferenceBroken(f) ? ' is-broken' : ''}${picked ? ' is-selected' : ''}"${pick}>${esc(f.label)}${cf ? playBadgesHtml(f) : ''}</span>`;
     }).join('') + (tc.right ? spacerCell : '');
     const header = rows.length ? `<div class="set-table-header">${headerCells}</div>` : '';
     const rowsHtml = rows.map((row, idx) => renderSetRow(set, row, idx, rows.length)).join('');
@@ -4617,8 +4645,8 @@ function renderSetRow(set, row, idx, rowCount){
   // セルは触れなくして、クリックで項目の選択にする
   const editing = state.mode === 'edit';
   // ココフォリア連携の設定画面で、行数を固定した表形式の列は、セルをクリックしてその列の扱いを決める(入力欄は触れない)
-  const cfCols = !editing && ccfoliaSetupActive() && !!set.fixedRows && !!ccfoliaRowMap;
-  const cfPick = f => cfCols && ccfoliaRowMap.has(f.id);
+  const cfCols = !editing && ccfoliaSetupActive() && !!ccfoliaRowMap;
+  const cfPick = f => cfCols && playPickable(f);
   const dropAttrs = editing ? '' : ` ondragover="handleSetRowDragOver(event,'${set.id}',${idx})" ondrop="handleSetRowDrop(event,'${set.id}',${idx})"`;
   const pickAttrs = f => editing ? ` data-frame-id="${f.id}" onclick="selectFrame(event,'field','${f.id}')"`
     : (cfPick(f) ? ` data-frame-id="${f.id}" onclick="selectCcfoliaField(event,${jsArg(f.id)})"` : '');
@@ -5112,7 +5140,7 @@ function renderChatPalette(){
   // (壊れたら気付けるようにする、の他の仕組みと同じ事後対応の考え方)。
   // 自由入力行(findFrame('field',...)には無い)はfindChatFreeTextで拾う(activeChatOrder())。
   const order = activeChatOrder();
-  if(state.mode === 'edit'){
+  if(state.mode === 'edit' || ccfoliaSetupActive()){
     // 編集モードは、カテゴリー・インプットセットをまたいだ並べ替えの
     // ためだけに項目ごとの↑↓ボタンを添える(テキスト自体は入力モードで
     // 扱う)。1つの大きなテキストエリアにまとめてしまうと個々の項目を
@@ -5121,26 +5149,7 @@ function renderChatPalette(){
     // 違い空チェックでの早期returnはしない。
     const groups = order.map((id, idx) => {
       const f = findFrame('field', id);
-      let rowsHtml;
-      if(f){
-        const st = isFieldInsideSet(id);
-        if(st){
-          const rows = (state.character.sets && state.character.sets[st.id]) || [];
-          // 行が無いと中身が完全に空になり、移動ボタンだけの壊れた行に
-          // 見えてしまうため、プレビュー用データに行を追加すれば表示
-          // されることが分かるヒントを出す。
-          rowsHtml = rows.length
-            ? rows.map((row, rowIndex) => {
-                const rowScope = { setId: st.id, rowIndex, row };
-                return chatLineHtml(f, resolveChatText(f, rowScope, st));
-              }).join('')
-            : `<p class="muted small">「${esc(isFieldInsideSet(id).label)}」に行が無いため、プレビューには表示されません(行を追加すると表示されます)</p>`;
-        } else {
-          rowsHtml = chatLineHtml(f, resolveChatText(f, null));
-        }
-      } else {
-        rowsHtml = chatFreeTextLineHtml(findChatFreeText(id));
-      }
+      const rowsHtml = chatOrderRowHtml(id);
       const upDisabled = idx === 0 ? 'disabled' : '';
       const downDisabled = idx === order.length - 1 ? 'disabled' : '';
       // ドラッグ&ドロップでの並べ替え(2026-09-20追加、↑↓ボタンは残す)。
@@ -5158,7 +5167,8 @@ function renderChatPalette(){
         <div class="chat-line-rows">${rowsHtml}</div>
       </div>`;
     }).join('');
-    return `<section class="chat-palette"><h2>チャットパレット</h2>${renderChatTemplateReplaceRow()}${groups}<button class="add-frame-btn" onclick="addChatFreeText()">+ 自由入力の項目を追加</button></section>`;
+    const colHead = order.length ? `<div class="chat-line-group chat-cols-head-group" aria-hidden="true"><div class="chat-line-move"><span class="chat-drag-handle">⠿</span><button class="row-move-btn" tabindex="-1">↑</button><button class="row-move-btn" tabindex="-1">↓</button></div><div class="chat-line-rows"><div class="chat-cols-head"><span></span><span>出力形式（ここで書き換えられます）</span><span>出力の例</span><span></span></div></div></div>` : '';
+    return `<section class="chat-palette"><h2>チャットパレット</h2>${renderChatTemplateReplaceRow()}${colHead}${groups}<button class="add-frame-btn" onclick="addChatFreeText()">+ 自由入力の項目を追加</button></section>`;
   }
   // 入力モードでは、項目ごとの小さなテキストエリアではなく、1つの大きな
   // テキストエリアに全行をまとめて出す(全体をまとめてコピーしたい・
@@ -5195,7 +5205,9 @@ function renderFloatingChatPalette(){
 }
 function resolveChatText(f, rowScope, st){
   const v = getEffectiveValue(f, rowScope);
-  const valueText = v === DIV_BY_ZERO_ERROR ? 'ゼロで割っています' : String(v ?? '');
+  // 「変数で出す」(f.chatVar、2026-12-04): [この値]を、外部連携での名前の{…}にする(出せない時は、数値のまま)
+  const varName = f.chatVar ? chatVarNameOf(f, rowScope, st || isFieldInsideSet(f.id)) : '';
+  const valueText = varName ? '{' + varName + '}' : (v === DIV_BY_ZERO_ERROR ? 'ゼロで割っています' : String(v ?? ''));
   let text = String(f.chatTemplate || '')
     .replaceAll('[この値]', valueText)
     .replaceAll('[ラベル名]', f.label);
@@ -5213,6 +5225,34 @@ function resolveChatText(f, rowScope, st){
     text = text.replaceAll('[見出し]', () => rowLabelOf(st, rowScope.rowIndex));
   }
   return text;
+}
+// 並べ替えの一覧の1行(2026-12-06、利用者の依頼): 左に出力形式(その場で書き換えられる。項目の設定パネルの「出力形式」と同じ値)、
+// 右に出力の例(今の値で置き換えたもの。表形式の項目は、行ごとの出力を並べる)。自由入力の行は、左で書き換え、右に同じ文字が出る
+function chatOrderRowHtml(id){
+  const f = findFrame('field', id);
+  if(!f){
+    const ct = findChatFreeText(id);
+    if(!ct) return '';
+    const text = ct.text || '';
+    return `<div class="chat-line chat-line-cols"><span class="chat-line-label muted small">自由入力</span>
+      <textarea class="chat-line-text chat-freetext-input chat-fmt" rows="1" oninput="autoResizeTextarea(this)" onchange="updateChatFreeText('${ct.id}',this.value)" placeholder="空欄のままだと改行だけの行になります" aria-label="自由入力の行">\n${esc(text)}</textarea>
+      <div class="chat-example">${text ? esc(text) : '<span class="muted small">（改行だけの行）</span>'}</div>
+      <button class="remove-row-btn" onclick="removeChatFreeText('${ct.id}')">−</button></div>`;
+  }
+  const st = isFieldInsideSet(id);
+  let example;
+  if(st){
+    const rows = (state.character.sets && state.character.sets[st.id]) || [];
+    example = rows.length
+      ? rows.map((row, rowIndex) => esc(resolveChatText(f, { setId: st.id, rowIndex, row }, st))).join('\n')
+      : `<span class="muted small">「${esc(st.label)}」に行が無いため、例を出せません（確認用のシートに行を足すと出ます）</span>`;
+  } else {
+    example = esc(resolveChatText(f, null));
+  }
+  const label = st ? `${st.label}／${f.label}` : f.label;
+  return `<div class="chat-line chat-line-cols"><span class="chat-line-label" title="${escAttr(label)}">${esc(label)}</span>
+    <input type="text" class="chat-line-text chat-fmt" value="${escAttr(f.chatTemplate || '')}" onchange="updateChatTemplate(${jsArg(id)},this.value)" aria-label="${escAttr(label + 'の出力形式')}">
+    <div class="chat-example">${example}</div><span class="chat-line-action"></span></div>`;
 }
 // 編集モードでの並べ替え時のプレビュー表示。コピーは入力モードの
 // 統合テキストエリア側でのみ行うため、ここにはコピー機能を置かない。
@@ -5846,6 +5886,242 @@ function buildCcfoliaCharacter(){
   data.commands = chatOrderLines(activeChatOrder()).join('\n');
   return { kind: 'character', data };
 }
+/* ---------- 連携用設定(2026-12-04、利用者の依頼) ----------
+ * ココフォリア連携の設定画面を「連携用設定」に広げた(2026-12-04は「プレイ用設定」の名前で作り、2026-12-06に利用者の指示で改名)。シートを作り終えた後に、項目を1つずつ選び、その項目の
+ * チャットパレット・外部連携(ココフォリア・ユドナリウム共通の扱い)を、右のパネルでまとめて決める
+ * (利用者の指定: 切り替えではなく、項目ごとに横方向に作業する)。保存の形は、今までのもの(chatEnabled・chatTemplate・
+ * template.ccfolia)をそのまま使い、足すのは次の1つだけ:
+ * - f.chatVar = true … チャットパレットで、[この値]を数値ではなく{外部連携での名前}で出す(ココフォリア・ユドナリウムが、
+ *   コマの同じ名前の値に置き換える)
+ * サマリーモード(プレイ中の参照用の読み取り専用の表示)と、その設定(サマリーでの扱い)は、2026-12-04に試作して、2026-12-06に
+ *   利用者の判断で見送った(general/CLAUDE.mdの「サマリーモード(見送り)」)。 */
+// 外部連携(ココフォリア)の扱い。設定済み・自動の仮設定のどちらでも返す。無ければnull
+function playExternalRoleOf(f){
+  const r = ccfoliaRows().find(x => x.f.id === f.id);
+  if(r && (r.state === 'set' || r.state === 'auto') && r.role) return r;
+  const c = ccfoliaSetRows().find(x => x.f.id === f.id);
+  if(c && (c.state === 'set' || c.state === 'auto') && c.role) return c;
+  return null;
+}
+// 連携用設定で選べる項目か(区切り線・テキスト・改行以外。表形式の列も含む)
+function playPickable(f){ return !!f && !isDecorKind(f) && f.kind !== 'break'; }
+// 連携用設定で、シートの並び順に項目を並べたもの(「前の項目」「次の項目」用)
+function playFieldOrder(){
+  const out = [];
+  state.template.sections.forEach(sec => sectionItemsInOrder(sec).forEach(it => {
+    if(it.kind === 'field'){ if(playPickable(it.obj)) out.push(it.obj.id); return; }
+    setInputFieldsOf(it.obj).forEach(f => { if(playPickable(f)) out.push(f.id); });
+  }));
+  return out;
+}
+function playStep(dir){
+  const order = playFieldOrder();
+  const cur = state.selection && state.selection.kind === 'field' ? order.indexOf(state.selection.id) : -1;
+  const next = cur < 0 ? (dir > 0 ? 0 : order.length - 1) : cur + dir;
+  if(next < 0 || next >= order.length) return;
+  state.selection = { kind: 'field', id: order[next] };
+  render({ skipDirty: true });
+  setTimeout(scrollToSelectedFrame, 30);
+}
+// シートの項目に付ける印(チャットパレット・外部連携)
+function playBadgesHtml(f){
+  if(!ccfoliaSetupActive() || !playPickable(f)) return '';
+  const chatOk = f.type !== 'table' && f.type !== 'image';
+  const chat = !chatOk ? '<span class="play-badge is-off" title="表・画像は、チャットパレットに出せません">チャット×</span>'
+    : `<span class="play-badge${f.chatEnabled ? ' is-on' : ''}" title="チャットパレット">${f.chatEnabled ? (f.chatVar ? 'チャット(変数)' : 'チャット') : 'チャット－'}</span>`;
+  let ext = '';
+  const r = ccfoliaRowMap ? ccfoliaRowMap.get(f.id) : null;
+  if(!r) ext = '<span class="play-badge is-off" title="行の数を固定していない表形式の列は、外部連携に出せません">連携×</span>';
+  else if(r.state === 'unsupported') ext = '<span class="play-badge is-off" title="チェックボックス・表・画像は、外部連携に出せません">連携×</span>';
+  else if(r.state === 'unset') ext = '<span class="play-badge" title="外部連携の扱いを決めていません">未設定</span>';
+  else ext = `<span class="play-badge${r.role === 'skip' ? '' : ' is-on'}" title="外部連携(ココフォリア・ユドナリウム)${r.state === 'auto' ? '・自動' : ''}">${esc((CCFOLIA_ROLE_LABELS[r.role] || r.role) + (r.state === 'auto' ? '(自動)' : ''))}</span>`;
+  return `<span class="play-badges">${chat}${ext}</span>`;
+}
+// チャットパレットの「変数で出す」の名前(外部連携での名前)。出せない時は''(数値で出す)
+function chatVarNameOf(f, rowScope, st){
+  if(!f.chatVar) return '';
+  if(st){
+    if(!st.fixedRows || !rowScope) return '';
+    const c = ccfoliaSetRows().find(x => x.f.id === f.id);
+    return c ? ccfoliaSetColumnLabel(c, rowScope.rowIndex) : (rowLabelOf(st, rowScope.rowIndex).trim() || (rowScope.rowIndex + 1) + '行目') + CCFOLIA_ROW_LABEL_SEPARATOR + f.label;
+  }
+  const r = playExternalRoleOf(f);
+  return ((r && r.label) || f.label).trim();
+}
+function setChatVar(id, on){
+  const f = findFrame('field', id); if(!f) return;
+  if(on) f.chatVar = true; else delete f.chatVar;
+  render();
+}
+// 変数で出す項目を、外部連携で「パラメータ」にする(コマに同じ名前の値が無いと、変数が置き換わらないため)
+function playMakeParam(id){
+  setCcfoliaRole(id, 'param');
+}
+/* ---------- ユドナリウムへの出力(2026-12-04、利用者の依頼「外部連携はユドナリウムまで作り切る」) ----------
+ * 外部連携の扱い(ココフォリアと共通。名前・イニシアチブ・ステータス・パラメータ・メモ)を、ユドナリウムのキャラクターの形にして、
+ * zip(data.xml + 画像)をダウンロードする。盤面にドラッグすると読み込める(本家のsave-data.service・file-archiverの形)。
+ * - 名前 → common の name。大きさは1
+ * - ステータス → リソース(numberResource。現在値は currentValue、最大値は本文)。パラメータ・イニシアチブ → データ。メモ → ノート(note)
+ * - グループ(detailの中の分け方)は、カテゴリー名。表形式の列(行の数を固定したもの)は、行ごとに「行の見出し 列の名称」
+ * - チャットパレット → chat-palette(BCDiceのダイスボットは既定のまま)。「変数で出す」の{…}は、ユドナリウムが同じ名前のデータに置き換える
+ * - 画像 → 最初の画像の欄の画像。ファイル名は中身のSHA-256(ユドナリウムの画像の識別子)。2MBを超える画像は、ユドナリウムが読まないので入れない */
+const UDONARIUM_MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+function xmlEsc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+}
+// 出力する中身(XMLの部品)を、シートの並び順・カテゴリーごとに集める
+function buildUdonariumParts(){
+  const rows = ccfoliaRows();
+  const topById = new Map(rows.filter(r => r.state === 'set' || r.state === 'auto').map(r => [r.f.id, r]));
+  const setColById = new Map(ccfoliaSetRows().filter(r => r.state === 'set' || r.state === 'auto').map(r => [r.f.id, r]));
+  const groups = [];
+  state.template.sections.forEach(sec => {
+    const items = [];
+    const add = (r, f, rowScope, label) => {
+      if(r.role === 'status'){
+        const value = ccfoliaNumberValue(f, rowScope);
+        let max = value;
+        if(r.maxFieldId){ const mf = findFrame('field', r.maxFieldId); if(mf) max = ccfoliaNumberValue(mf, rowScope); }
+        else if(typeof r.maxValue === 'number') max = r.maxValue;
+        items.push(`<data type="numberResource" currentValue="${xmlEsc(value)}" name="${xmlEsc(label)}">${xmlEsc(max)}</data>`);
+      } else if(r.role === 'param' || r.role === 'initiative'){
+        items.push(`<data name="${xmlEsc(label)}">${xmlEsc(ccfoliaValueText(f, rowScope))}</data>`);
+      } else if(r.role === 'memo'){
+        items.push(`<data type="note" name="${xmlEsc(label)}">${xmlEsc(ccfoliaValueText(f, rowScope))}</data>`);
+      }
+    };
+    sectionItemsInOrder(sec).forEach(it => {
+      if(it.kind === 'field'){
+        const r = topById.get(it.obj.id);
+        if(r) add(r, it.obj, null, (r.label || it.obj.label).trim() || it.obj.label);
+        return;
+      }
+      const st = it.obj;
+      if(!st.fixedRows) return;
+      const cols = setInputFieldsOf(st).map(f => setColById.get(f.id)).filter(r => r && (r.role === 'status' || r.role === 'param'));
+      if(!cols.length) return;
+      const setRows = state.character.sets[st.id] || [];
+      for(let i = 0; i < fixedRowCountOf(st); i++){
+        const rowScope = { setId: st.id, rowIndex: i, row: setRows[i] || {} };
+        cols.forEach(r => add(r, r.f, rowScope, ccfoliaSetColumnLabel(r, i)));
+      }
+    });
+    if(items.length) groups.push({ name: sec.label || 'データ', items });
+  });
+  let name = '';
+  try{ name = buildCcfoliaCharacter().data.name || ''; }catch(e){ console.error(e); }
+  const palette = chatOrderLines(activeChatOrder()).join('\n');
+  let image = '';
+  for(const sec of state.template.sections){
+    if(sec.imageArea){ image = safeImageSrc(state.character.values[sec.imageArea.id]); if(image) break; }
+  }
+  return { name, groups, palette, image };
+}
+function buildUdonariumXml(parts, imageIdentifier){
+  const detail = parts.groups.map(g => `      <data name="${xmlEsc(g.name)}">\n${g.items.map(x => '        ' + x).join('\n')}\n      </data>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<character location.name="table" location.x="0" location.y="0" posZ="0" rotate="0" roll="0">
+  <data name="character">
+    <data name="image">
+      <data type="image" name="imageIdentifier">${xmlEsc(imageIdentifier || '')}</data>
+    </data>
+    <data name="common">
+      <data name="name">${xmlEsc(parts.name)}</data>
+      <data name="size">1</data>
+    </data>
+    <data name="detail">
+${detail}
+    </data>
+  </data>
+  <chat-palette dicebot="">${xmlEsc(parts.palette)}</chat-palette>
+</character>
+`;
+}
+// zip(無圧縮・UTF-8のファイル名)を作る。files: [{ name, data: Uint8Array }]
+const CRC32_TABLE = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+function crc32(bytes){ let c = 0xFFFFFFFF; for(let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function buildZip(files){
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  files.forEach(file => {
+    const nameBytes = enc.encode(file.name);
+    const crc = crc32(file.data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true); local.setUint16(8, 0, true);
+    local.setUint16(10, dosTime, true); local.setUint16(12, dosDate, true); local.setUint32(14, crc, true);
+    local.setUint32(18, file.data.length, true); local.setUint32(22, file.data.length, true); local.setUint16(26, nameBytes.length, true); local.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, file.data);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true);
+    cen.setUint16(12, dosTime, true); cen.setUint16(14, dosDate, true); cen.setUint32(16, crc, true);
+    cen.setUint32(20, file.data.length, true); cen.setUint32(24, file.data.length, true); cen.setUint16(28, nameBytes.length, true);
+    cen.setUint16(30, 0, true); cen.setUint16(32, 0, true); cen.setUint16(34, 0, true); cen.setUint16(36, 0, true); cen.setUint32(38, 0, true); cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + file.data.length;
+  });
+  const centralSize = central.reduce((n, c) => n + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true); end.setUint32(16, offset, true); end.setUint16(20, 0, true);
+  return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+}
+function dataUrlToBytes(dataUrl){
+  const m = /^data:([^;,]+);base64,(.*)$/.exec(dataUrl || '');
+  if(!m) return null;
+  const bin = atob(m[2]);
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { mime: m[1], bytes };
+}
+async function sha256Hex(bytes){
+  const buf = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+// 画像とXMLから、zipの中身を作る(試験でも使う)。返り値 { blob, xml, imageNote }
+async function buildUdonariumZip(){
+  const parts = buildUdonariumParts();
+  const files = [];
+  let identifier = '';
+  let imageNote = '';
+  const img = parts.image ? dataUrlToBytes(parts.image) : null;
+  if(img){
+    if(img.bytes.length > UDONARIUM_MAX_IMAGE_BYTES){
+      imageNote = '画像が2MBを超えるため、入れていません（ユドナリウムは2MBを超える画像を読み込みません）。';
+    } else if(crypto && crypto.subtle){
+      identifier = await sha256Hex(img.bytes);
+      const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/avif': 'avif' })[img.mime] || 'png';
+      files.push({ name: identifier + '.' + ext, data: img.bytes });
+    }
+  }
+  const xml = buildUdonariumXml(parts, identifier);
+  files.unshift({ name: 'data.xml', data: new TextEncoder().encode(xml) });
+  return { blob: buildZip(files), xml, imageNote, name: parts.name };
+}
+async function exportUdonarium(){
+  try{
+    const r = await buildUdonariumZip();
+    const base = (r.name && !/^\[.*\]$/.test(r.name) ? r.name : ((state.template.meta && state.template.meta.name) || 'character')).replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
+    const url = URL.createObjectURL(r.blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = base + '_udonarium.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    state.statusMsg = 'ユドナリウム用のzipをダウンロードしました。ユドナリウムの盤面にドラッグすると読み込めます。' + (r.imageNote ? ' ' + r.imageNote : '');
+    state.statusKind = 'ok';
+    if(typeof trackEvent === 'function') trackEvent('export_udonarium', { content_type: state.screen === 'templateEditor' ? 'template' : 'character' });
+  }catch(e){
+    console.error(e);
+    state.statusMsg = 'ユドナリウム用のzipを作れませんでした。';
+    state.statusKind = 'err';
+  }
+  render({ skipDirty: true });
+}
 function copyTextToClipboard(text){
   if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => false);
   return Promise.resolve(false);
@@ -5917,7 +6193,7 @@ function enterCcfoliaSetup(){
   state.colorPanelOpen = false;
   // シートの編集で選んでいた項目は、そのまま選んだ状態で引き継ぐ
   const s = state.selection;
-  if(!(s && ((s.kind === 'field' && ccfoliaEligibleField(s.id)) || (s.kind === 'section' && findFrame('section', s.id))))) state.selection = null;
+  if(!(s && ((s.kind === 'field' && playPickable(findFrame('field', s.id))) || (s.kind === 'section' && findFrame('section', s.id))))) state.selection = null;
   render({ skipDirty: true });
   setTimeout(scrollToSelectedFrame, 60);
 }
@@ -6008,7 +6284,7 @@ function ccfoliaBadgeHtml(f){
 function ccfoliaToolbarButtonHtml(){
   const active = ccfoliaSetupActive();
   const unset = ccfoliaUnsetCount();
-  const label = active ? 'ココフォリア連携の設定を終える' : 'ココフォリア連携を設定' + (unset ? `（未設定${unset}件）` : '');
+  const label = active ? '連携用設定を終える' : '連携用設定' + (unset ? `（未設定${unset}件）` : '');
   return `<button class="${active ? 'share-btn' : ''}" onclick="${active ? 'exitCcfoliaSetup()' : 'enterCcfoliaSetup()'}">${esc(label)}</button>`;
 }
 function ccfoliaUnsetCount(){
@@ -6042,8 +6318,8 @@ function renderCcfoliaBanner(){
     : `<button class="share-btn" onclick="autoFillCcfolia()">この仮の設定を、設定として確定する</button>`;
   const resetBtn = cfg ? `<button class="danger-btn" onclick="resetCcfolia()">設定をすべて消す</button>` : '';
   return `<div class="ccfolia-banner">
-    <strong>ココフォリア連携の設定</strong>
-    <p class="muted small">シートの項目をクリックして、ココフォリアでの扱い（名前・イニシアチブ・ステータス・パラメータ・メモ）を決めます。ここでの設定は、シートの項目そのものを変えません。行の数を固定した表形式は、列をクリックして、ステータス・パラメータにするかを決めます（ラベルは「行の見出し 列の名称」）。</p>
+    <strong>連携用設定</strong>
+    <p class="muted small">シートの項目をクリックすると、右に、その項目のチャットパレット・外部連携（ココフォリア・ユドナリウム）の設定がまとめて出ます。「次の項目へ」で、シートの順に進めます。項目の印は、左から チャットパレット ／ 外部連携での扱い です。ここでの設定は、シートの項目そのものを変えません。</p>
     <p class="small">${esc(note)}</p>
     ${ccfoliaSinglesHtml()}
     <div class="ccfolia-banner-actions">${autoBtn}${resetBtn}<button onclick="exitCcfoliaSetup()">シートの編集に戻る</button></div>
@@ -6069,6 +6345,7 @@ function renderCcfoliaPreview(){
       ${ini}${statusHtml}${paramsHtml}${memo}${cmd}
     </div>
     <button class="share-btn" onclick="openCcfoliaExport()">ココフォリアに貼り付けて試す（JSONをコピー）</button>
+    <button onclick="exportUdonarium()">ユドナリウム用のzipをダウンロードして試す</button>
   </section>`;
 }
 function renderCcfoliaSectionPanel(sec){
@@ -6097,40 +6374,82 @@ function renderCcfoliaPanel(){
     return renderCcfoliaSectionPanel(sec);
   }
   if(!sel || sel.kind !== 'field') return '';
-  const f = ccfoliaEligibleField(sel.id);
-  if(!f){ state.selection = null; return ''; }
-  const r = ccfoliaRowMap.get(f.id);
+  const f = findFrame('field', sel.id);
+  if(!playPickable(f)){ state.selection = null; return ''; }
   const idArg = jsArg(f.id);
-  const st = isFieldInsideSet(f.id); // 表形式の列なら、その表形式(行数を固定したもの)。カテゴリー直下の項目ならnull
-  const head = `<div class="panel-head"><strong>${st ? 'ココフォリアでの扱い（表形式の列）' : 'ココフォリアでの扱い'}</strong><button class="icon-btn" onclick="closePanel()">×</button></div>`;
+  const st = isFieldInsideSet(f.id);
+  const head = `<div class="panel-head"><strong>連携用設定</strong><button class="icon-btn" onclick="closePanel()">×</button></div>`;
   const nameLine = st
     ? `<p class="ccfolia-field-name">${esc(st.label)} ／ ${esc(f.label)}</p>`
     : `<p class="ccfolia-field-name">${esc(f.label)}</p>`;
-  const toEditor = `<div class="panel-actions"><button onclick="exitCcfoliaSetup({kind:'field',id:${idArg}})">${st ? 'シートの編集で、この列を開く' : 'シートの編集で、この項目を開く'}</button></div>`;
-  if(!r || r.state === 'unsupported'){
-    return `<div class="panel-pane">${head}<div class="panel-body">${nameLine}<p class="muted small">チェックボックス・表・画像は、ココフォリアに出せません。${st ? '（この列は、チャットパレットだけに出ます。）' : ''}</p></div>${toEditor}</div>`;
+  // --- チャットパレット ---
+  let chatHtml;
+  if(f.type === 'table' || f.type === 'image'){
+    chatHtml = '<p class="muted small">表・画像は、チャットパレットに出せません。</p>';
+  } else {
+    chatHtml = renderChatPaletteEditor(f);
+    if(f.chatEnabled){
+      chatHtml += `<label><span>値の出し方</span><select onchange="setChatVar(${idArg},this.value==='var')">
+        <option value="num" ${f.chatVar ? '' : 'selected'}>数値で出す</option>
+        <option value="var" ${f.chatVar ? 'selected' : ''}>変数で出す（ココフォリア・ユドナリウムが、コマの値に置き換える）</option></select></label>`;
+      let sample = '';
+      try{
+        if(st){
+          const rows = state.character.sets[st.id] || [];
+          sample = rows.length ? resolveChatText(f, { setId: st.id, rowIndex: 0, row: rows[0] || {} }, st) : '';
+        } else sample = resolveChatText(f, null);
+      }catch(e){ sample = ''; }
+      if(sample) chatHtml += `<p class="muted small">出力の例${st ? '（1行目）' : ''}</p><div class="play-chat-out">${esc(sample)}</div>`;
+      if(f.chatVar){
+        if(st && !st.fixedRows){
+          chatHtml += '<p class="play-warn">行の数を固定していない表形式の列は、変数にできません（数値で出ます）。</p>';
+        } else {
+          const r = ccfoliaRowMap ? ccfoliaRowMap.get(f.id) : null;
+          if(!r || r.state === 'unset' || r.state === 'unsupported' || !(r.role === 'status' || r.role === 'param')){
+            chatHtml += `<p class="play-warn">この項目は、外部連携で「ステータス」か「パラメータ」になっていないため、コマに同じ名前の値が無く、変数が置き換わりません。</p>`
+              + (r && r.state !== 'unsupported' ? `<button onclick="playMakeParam(${idArg})">外部連携を「パラメータ」にする</button>` : '');
+          }
+        }
+      }
+    }
   }
+  // --- 外部連携(ココフォリア・ユドナリウム共通) ---
+  const extHtml = ccfoliaFieldControlsHtml(f, st);
+  const order = playFieldOrder();
+  const idx = order.indexOf(f.id);
+  const nav = `<div class="play-nav"><button ${idx <= 0 ? 'disabled' : ''} onclick="playStep(-1)">前の項目</button><button class="share-btn" ${idx < 0 || idx >= order.length - 1 ? 'disabled' : ''} onclick="playStep(1)">次の項目へ</button></div>`;
+  const toEditor = `<div class="panel-actions"><button onclick="exitCcfoliaSetup({kind:'field',id:${idArg}})">${st ? 'シートの編集で、この列を開く' : 'シートの編集で、この項目を開く'}</button></div>`;
+  return `<div class="panel-pane">${head}<div class="panel-body">${nameLine}
+    <div class="play-sec"><h3>チャットパレット</h3>${chatHtml}</div>
+    <div class="play-sec"><h3>外部連携（ココフォリア・ユドナリウム）</h3>${extHtml}</div>
+    ${nav}</div>${toEditor}</div>`;
+}
+// 外部連携の設定欄(以前のココフォリア連携の設定パネルの中身)
+function ccfoliaFieldControlsHtml(f, st){
+  const r = ccfoliaRowMap ? ccfoliaRowMap.get(f.id) : null;
+  const idArg = jsArg(f.id);
+  if(!r) return '<p class="muted small">行の数を固定していない表形式の列は、外部連携に出せません（チャットパレットだけに出ます）。</p>';
+  if(r.state === 'unsupported') return `<p class="muted small">チェックボックス・表・画像は、外部連携に出せません。${st ? '（この列は、チャットパレットだけに出ます。）' : ''}</p>`;
   const allowed = ccfoliaRolesFor(f, st);
   const roleOptions = [`<option value="" ${r.state === 'unset' ? 'selected' : ''}>（未設定）</option>`]
     .concat(allowed.map(role => `<option value="${role}" ${r.role === role && r.state !== 'unset' ? 'selected' : ''}>${esc(CCFOLIA_ROLE_LABELS[role])}</option>`)).join('');
   const help = {
-    name: 'ココフォリアのコマの名前になります。',
-    initiative: 'ココフォリアのイニシアチブになります。',
-    status: 'ココフォリアのステータス（現在値と最大値の欄）になります。',
-    param: 'ココフォリアのパラメータ（ラベルと値の欄）になります。',
-    memo: 'ココフォリアのメモ欄に、「■項目名」の見出しをつけてまとまります。',
-    skip: 'ココフォリアには出しません。',
-  }[r.role] || '扱いを決めていません。ココフォリアには出ません。';
+    name: 'コマの名前になります。',
+    initiative: 'ココフォリアのイニシアチブになります（ユドナリウムでは、データの1つになります）。',
+    status: '現在値と最大値を持つ欄になります（ココフォリアのステータス・ユドナリウムのリソース）。',
+    param: 'ラベルと値の欄になります（ココフォリアのパラメータ・ユドナリウムのデータ）。',
+    memo: 'メモになります（ココフォリアでは「■項目名」の見出しをつけてまとまり、ユドナリウムでは項目ごとのノートになります）。',
+    skip: '外部連携には出しません。',
+  }[r.role] || '扱いを決めていません。外部連携には出ません。';
   const helpRows = (st && (r.role === 'status' || r.role === 'param')) ? '表形式の行ごとに、1つずつ出ます。' : '';
   let extra = '';
   if(st && (r.role === 'status' || r.role === 'param')){
-    // 表形式の列: ココフォリアに送るラベルは「行の見出し + 区切り + 列の名称」。1行目の見出しで、実際の見え方を例に出す
     const example = ccfoliaSetColumnLabel(r, 0);
     const sepText = CCFOLIA_ROW_LABEL_SEPARATOR === ' ' ? '半角スペース' : '「' + CCFOLIA_ROW_LABEL_SEPARATOR + '」';
-    extra += `<label><span>ココフォリアでの列の名称（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`
-      + `<p class="muted small">ココフォリアのラベルは、「行の見出し」と「列の名称」を${esc(sepText)}でつないだものになります。例：1行目 →「${esc(example)}」（${fixedRowCountOf(st)}行ぶん出ます。見出しが空の行は「N行目」になります）</p>`;
+    extra += `<label><span>外部連携での列の名称（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`
+      + `<p class="muted small">ラベルは、「行の見出し」と「列の名称」を${esc(sepText)}でつないだものになります。例：1行目 →「${esc(example)}」（${fixedRowCountOf(st)}行ぶん出ます。見出しが空の行は「N行目」になります）</p>`;
   } else if(r.role === 'status' || r.role === 'param' || r.role === 'memo'){
-    extra += `<label><span>ココフォリアでの表示名（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`;
+    extra += `<label><span>外部連携での表示名（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`;
   }
   if(r.role === 'status'){
     const mode = r.maxFieldId ? 'field' : (typeof r.maxValue === 'number' ? 'value' : 'none');
@@ -6147,9 +6466,8 @@ function renderCcfoliaPanel(){
     }
   }
   const autoNote = r.state === 'auto' ? '<p class="muted small">今は自動の仮設定です。ここで変えると、他の項目の自動の設定も含めて、設定として確定します。</p>' : '';
-  return `<div class="panel-pane">${head}<div class="panel-body">${nameLine}
-    <label><span>この項目の扱い</span><select onchange="setCcfoliaRole(${idArg},this.value)">${roleOptions}</select></label>
-    <p class="muted small">${esc(help + helpRows)}</p>${extra}${autoNote}</div>${toEditor}</div>`;
+  return `<label><span>この項目の扱い</span><select onchange="setCcfoliaRole(${idArg},this.value)">${roleOptions}</select></label>
+    <p class="muted small">${esc(help + helpRows)}</p>${extra}${autoNote}`;
 }
 
 /* --- 設定の変更 --- */
@@ -6843,7 +7161,8 @@ function renderPanelBody(kind, f){
     // 表・画像型を除いて、インプットセットの中の項目も含め全ての型で
     // 設定できる(セット内は行ごとに繰り返し出力される。後述の
     // renderChatPaletteEditor/renderChatPalette参照)。
-    const chatEditor = (f.type !== 'table' && f.type !== 'image') ? renderChatPaletteEditor(f) : '';
+    // チャットパレットへの出し方は、連携用設定に移した(2026-12-04。項目ごとに、チャットパレット・外部連携をまとめて決める)
+    const chatEditor = `<div class="play-sec"><p class="muted small">チャットパレット・外部連携への出し方は、「連携用設定」で決めます。${f.chatEnabled ? '（今は、チャットパレットに出しています）' : ''}</p><button onclick="enterCcfoliaSetup()">この項目の連携用設定を開く</button></div>`;
     // 入力欄の前後のテキスト(2026-11-15): 表(TSV)以外のすべての項目に付けられる(2026-11-20に拡大。fieldAcceptsAffix)
     const affixEditor = fieldAcceptsAffix(f)
       ? `<label><span>入力欄の前に付けるテキスト（任意）</span><input type="text" maxlength="${AFFIX_MAX}" placeholder="例: ¥" value="${escAttr(f.prefix ?? '')}" onchange="setFieldAffix(${jsArg(f.id)},'prefix',this.value)"></label>`
@@ -7649,6 +7968,7 @@ const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシー
 - 出したい項目に "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" を付け、その id を chatOrder に並べる
 - [この値] は項目の値、[ラベル名] は項目の表示名。表形式の中では、[#1] が同じ行の1列目の値、[#0] が行番号
 - ダイスの式と説明の間は、半角スペースで区切る
+- 値が変わる項目（能力値の修正値など）を、ココフォリア・ユドナリウムのコマの値で置き換えたい時は "chatVar": true を付ける（[この値] が {項目名} の形で出る）。使うのは、ステータス・パラメータとしてコマに出る項目だけ
 - 固定の1行（見出しなど）は、chatFreeTexts に { "id": "ct_1", "text": "//---判定" } を入れ、その id を chatOrder に並べる
 
 # 見本
