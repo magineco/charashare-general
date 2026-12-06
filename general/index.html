@@ -957,6 +957,13 @@
   .chat-freetext-input{ min-height:calc(1.5em + 12px); box-sizing:border-box; } /* 1行の入力欄(出力形式の欄)と同じ高さ(行の高さ1.5em+上下の余白と枠) */
   .mode-edit .chat-line-text{ opacity:0.8; }
   .chat-line-group{ display:flex; align-items:flex-start; gap:8px; }
+  /* 行ごとの前後のテキスト(2026-12-06) */
+  .row-affix{ margin:4px 0 10px; }
+  .row-affix > summary{ cursor:pointer; color:var(--accent); }
+  .row-affix-row{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap:6px; align-items:center; margin:4px 0; }
+  .row-affix-row input{ width:100%; min-width:0; box-sizing:border-box; }
+  .row-affix-label{ overflow-wrap:anywhere; color:var(--muted); }
+  .row-affix-head{ color:var(--muted); font-size:0.85rem; }
   /* 並べ替えの一覧(2026-12-06): 名称 ／ 出力形式(書き換えられる) ／ 出力の例 の3列 */
   .chat-line-cols{ display:grid; grid-template-columns:minmax(80px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr) 36px; align-items:start; }
   .chat-line-cols > .remove-row-btn, .chat-line-cols > .chat-line-action{ justify-self:end; }
@@ -3016,64 +3023,88 @@ function render(opts){
   navSaveDoc();
 }
 
-// 新規テンプレート作成時の初期状態。空のテンプレートではなく、実際に
-// 動くサンプル(画像エリア・lookup・インプットセット・集計を一通り
-// 含む)を最初から表示することで、作者がゼロから組み立てなくても
-// 「これを見ながら書き換える」形で始められるようにする。「サンプルに
-// 戻す」ボタンは廃止したため、これが唯一のサンプル参照経路になる。
+// 新規テンプレート作成時の初期状態(2026-12-06に作り直した、利用者の依頼)。
+// 1つ目のカテゴリー「基本情報」は、画像・キャラクター名・プレイヤー名だけの簡単なもの。2つ目のカテゴリー「機能サンプル」は、
+// 機能の見本をまとめたもの。「機能サンプル」をカテゴリーごと削除すれば、「基本情報」だけのシートから作り始められる。
+// そのため、1つ目のカテゴリーの項目は、2つ目のカテゴリーを参照しない(参照は2つ目→1つ目、2つ目の中だけ)。
+// 見本の値(キャラクター名・所持品の行等)は、テンプレートの初期値ではなく、確認用のキャラクター(sampleCharacterScaffold)に入れる
+// (テンプレートに残らないように)。チャットパレットの並び(chatOrder)に残る削除済みの項目は、表示の時に無視される。
+// データリストは使わない(カテゴリーを削除しても残ってしまうため。2026-12-06、利用者の指示)。
 function sampleTemplateScaffold(){
   return {
     meta: { name: 'サンプルシステム' },
     dataLists: [],
     sections: [
       {
-        id: 'sec_basic', label: '基本情報', collapsible: false, columns: 4,
+        id: 'sec_basic', label: '基本情報', collapsible: false, columns: 2,
         imageArea: { id: 'img_basic' },
         fields: [
-          { id: 'f_charName', label: 'キャラクター名', type: 'string', kind: 'input', span: 2, defaultValue: 'サンプルキャラクター' },
-          { id: 'f_playerName', label: 'プレイヤー名', type: 'string', kind: 'input', span: 2, defaultValue: '' },
-          { id: 'f_race', label: '種族', type: 'list', kind: 'input', span: 1, options: ['人間', 'エルフ', 'ドワーフ'], allowCustomInput: true },
-          { id: 'f_level', label: 'レベル', type: 'string', kind: 'input', span: 1, defaultValue: '', placeholder: 'ファイター1' },
-          { id: 'f_hpCurrent', label: '現在HP', type: 'number', kind: 'input', span: 1, defaultValue: 10 },
-          { id: 'f_hpMax', label: '最大HP', type: 'number', kind: 'input', span: 1, defaultValue: 10, chatEnabled: true, chatTemplate: '[ラベル名]：[この値]' },
-          { id: 'f_bodyBase', label: '肉体基本値', type: 'number', kind: 'input', span: 1, defaultValue: 10 },
-          // 「3で割って切り上げ」を計算式の÷切り上げ演算子でそのまま表現する。
-          { id: 'f_bodyMod', label: '肉体修正値', type: 'number', kind: 'ref', refType: 'formula', terms: [{ op: null, field: 'f_bodyBase' }, { op: '÷↑', value: 3 }], span: 1, chatEnabled: true, chatTemplate: '2d6+[この値] 肉体判定' },
-          // 「リストからランダム」の例(2026-10-18、利用者指定の並び)。同じ値を複数回並べると、その回数だけ
-          // 選ばれやすくなる(2d6は、出目の組み合わせの数だけ並べて山型にしている。2〜12が1,2,3,4,5,6,5,4,3,2,1個の計36個。
-          // 2026-11-20、「1が入っている・低い側が1つずつ多い」という指摘で、本物の2d6の分布に直した)。
-          { id: 'f_d6', label: '1d6', type: 'list', kind: 'input', span: 1, options: ['1', '2', '3', '4', '5', '6'], randomButton: true },
-          { id: 'f_2d6', label: '2d6', type: 'list', kind: 'input', span: 1, options: '2,3,3,4,4,4,5,5,5,5,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,9,9,9,9,10,10,10,11,11,12'.split(','), randomButton: true },
-          { id: 'f_memo', label: 'メモ', type: 'multiline', kind: 'input', span: 4, minRows: 3, defaultValue: '' },
-          { id: 'f_freeTable', label: '自由入力表', type: 'table', kind: 'input', span: 4 },
+          { id: 'f_charName', label: 'キャラクター名', type: 'string', kind: 'input', span: 1, defaultValue: '' },
+          { id: 'f_playerName', label: 'プレイヤー名', type: 'string', kind: 'input', span: 1, defaultValue: '' },
         ],
         sets: [],
       },
       {
-        id: 'sec_items', label: '所持品', collapsible: true, columns: 1,
+        id: 'sec_sample', label: '機能サンプル', collapsible: true, columns: 4,
         fields: [
-          { id: 'f_totalWeight', label: '重量総計', type: 'number', kind: 'ref', refType: 'aggregateSum', set: 'set_items', terms: ['it_weight', 'it_count'], span: 1 },
+          { id: 't_sampleNote', kind: 'text', label: '', span: 0, text: 'このカテゴリーは、機能の見本です。項目をクリックすると、右に設定が出ます。\n作り始める時は、このカテゴリーを選んで削除してください。' },
+          { id: 'd_sampleInput', kind: 'divider', label: '入力する項目' },
+          { id: 'f_sLevel', label: 'レベル', type: 'number', kind: 'input', span: 1, defaultValue: 1, prefix: 'Lv' },
+          { id: 'f_sRace', label: '種族', type: 'list', kind: 'input', span: 1, options: ['人間', 'エルフ', 'ドワーフ'], allowCustomInput: true },
+          { id: 'f_sClass', label: '職業', type: 'list', kind: 'input', span: 1, options: ['戦士', '盗賊', '魔法使い'] },
+          { id: 'f_sTitle', label: '二つ名', type: 'string', kind: 'input', span: 1, defaultValue: '', placeholder: '例: 雷鳴の' },
+          { id: 'f_sDone', label: '行動済み', type: 'boolean', kind: 'input', span: 1 },
+          { id: 'f_sFatigue', label: '疲労', type: 'boolean', kind: 'input', span: 1, checkboxCount: 3 },
+          // 「リストからランダム」の例(2026-10-18、利用者指定の並び)。同じ値を複数回並べると、その回数だけ
+          // 選ばれやすくなる(2d6は、出目の組み合わせの数だけ並べて山型にしている。2〜12が1,2,3,4,5,6,5,4,3,2,1個の計36個)。
+          { id: 'f_sD6', label: '1d6', type: 'list', kind: 'input', span: 1, options: ['1', '2', '3', '4', '5', '6'], randomButton: true },
+          { id: 'f_s2d6', label: '2d6', type: 'list', kind: 'input', span: 1, options: '2,3,3,4,4,4,5,5,5,5,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,9,9,9,9,10,10,10,11,11,12'.split(','), randomButton: true },
+          { id: 'd_sampleCalc', kind: 'divider', label: '計算する項目' },
+          { id: 'f_sBodyBase', label: '肉体基本値', type: 'number', kind: 'input', span: 1, defaultValue: 10 },
+          // 「3で割って切り上げ」を計算式の÷切り上げで表す
+          { id: 'f_sBodyMod', label: '肉体修正値', type: 'number', kind: 'ref', refType: 'formula', terms: [{ op: null, field: 'f_sBodyBase' }, { op: '÷↑', value: 3 }], span: 1, chatEnabled: true, chatVar: true, chatTemplate: '2d6+[この値] 肉体判定' },
+          // 掛け算が先(肉体基本値 + レベル × 3)
+          { id: 'f_sHpMax', label: '最大HP', type: 'number', kind: 'ref', refType: 'formula', terms: [{ op: null, field: 'f_sBodyBase' }, { op: '+', field: 'f_sLevel' }, { op: '×', value: 3 }], span: 1 },
+          { id: 'f_sHp', label: '現在HP', type: 'number', kind: 'input', span: 1, defaultValue: 10 },
+          { id: 'f_sTotalWeight', label: '所持品の重量', type: 'number', kind: 'ref', refType: 'aggregateSum', set: 'set_sItems', terms: [{ op: null, field: 'it_weight' }, { op: '×', field: 'it_count' }], span: 1, suffix: 'kg' },
+          { id: 'd_sampleFree', kind: 'divider', label: '自由に書く項目' },
+          { id: 'f_sMemo', label: 'メモ', type: 'multiline', kind: 'input', span: 0, minRows: 3, defaultValue: '' },
+          { id: 'f_sTable', label: '自由入力表', type: 'table', kind: 'input', span: 0, defaultValue: '日付\t出来事\n1日目\t旅立ち' },
         ],
         sets: [
-          { id: 'set_items', label: '所持品リスト', fields: [
-            { id: 'it_name', label: '品名', type: 'string', kind: 'input' },
-            { id: 'it_weight', label: '重量', type: 'number', kind: 'input' },
-            { id: 'it_count', label: '個数', type: 'number', kind: 'input' },
+          // 行数を固定した表形式。行の見出し・[見出し](チャットパレット)・行ごとの前後のテキスト(幸運の行だけ「%」)の例
+          { id: 'set_sAbility', label: '能力値', fixedRows: true, initialRows: 3, rowLabels: ['筋力', '器用', '幸運'], fields: [
+            { id: 'ab_base', label: '基本値', type: 'number', kind: 'input', defaultValue: 3, suffix: '点', rowSuffix: ['', '', '%'] },
+            { id: 'ab_mod', label: '判定', type: 'number', kind: 'ref', refType: 'formula', terms: [{ op: null, field: 'ab_base' }, { op: '÷↓', value: 2 }], prefix: '+', chatEnabled: true, chatTemplate: '2d6+[この値] [見出し]判定' },
+          ]},
+          // 行を増やせる表形式と、上の「所持品の重量」(重量×個数を行ごとに計算して合計)
+          { id: 'set_sItems', label: '所持品', initialRows: 1, fields: [
+            { id: 'it_name', label: '品名', type: 'string', kind: 'input', width: 3 },
+            { id: 'it_weight', label: '重量', type: 'number', kind: 'input', defaultValue: 0 },
+            { id: 'it_count', label: '個数', type: 'number', kind: 'input', defaultValue: 1 },
+            { id: 'it_have', label: '所持', type: 'boolean', kind: 'input', defaultValue: true },
           ]},
         ],
+        order: ['t_sampleNote', 'd_sampleInput', 'f_sLevel', 'f_sRace', 'f_sClass', 'f_sTitle', 'f_sDone', 'f_sFatigue', 'f_sD6', 'f_s2d6',
+          'd_sampleCalc', 'f_sBodyBase', 'f_sBodyMod', 'f_sHpMax', 'f_sHp', 'set_sAbility', 'set_sItems', 'f_sTotalWeight',
+          'd_sampleFree', 'f_sMemo', 'f_sTable'],
       },
     ],
-    chatOrder: ['f_hpMax', 'f_bodyMod'],
+    chatOrder: ['f_sBodyMod', 'ab_mod'],
     chatFreeTexts: [],
   };
 }
+// 確認用のキャラクター(テンプレートの編集画面のプレビュー)。見本の値はここに入れる
 function sampleCharacterScaffold(){
   return {
-    values: {},
-    sets: { set_items: [
-      { it_name: '探索セット', it_weight: 5, it_count: 1 },
-      { it_name: '空きビン', it_weight: 0.1, it_count: 3 },
-    ]},
+    values: { f_charName: 'サンプルキャラクター', f_sClass: '戦士', f_sLevel: 2 },
+    sets: {
+      set_sAbility: [{ ab_base: 4 }, { ab_base: 3 }, { ab_base: 50 }],
+      set_sItems: [
+        { it_name: '探索セット', it_weight: 5, it_count: 1, it_have: true },
+        { it_name: '空きビン', it_weight: 0.1, it_count: 3, it_have: true },
+      ],
+    },
   };
 }
 // Driveとの紐づき(どのファイルを開いているか・共有の状態)を外す。ローカルのファイルや新規作成など、
@@ -4224,15 +4255,58 @@ const AFFIX_MAX = 30;
 function fieldAcceptsAffix(f){
   return !!f && !isDecorKind(f) && f.type !== 'table';
 }
-function fieldAffixOf(f){
+// rowScopeを渡すと、行の数を固定した表形式の列では、行ごとの前後のテキスト(f.rowPrefix・f.rowSuffix、2026-12-06)が
+// 入っている行だけ、列の設定(f.prefix・f.suffix)の代わりにそれを使う(空欄の行は、列の設定のまま)
+function fieldAffixOf(f, rowScope){
   if(!fieldAcceptsAffix(f)) return null;
-  const pre = typeof f.prefix === 'string' ? f.prefix.slice(0, AFFIX_MAX) : '';
-  const suf = typeof f.suffix === 'string' ? f.suffix.slice(0, AFFIX_MAX) : '';
+  let pre = typeof f.prefix === 'string' ? f.prefix.slice(0, AFFIX_MAX) : '';
+  let suf = typeof f.suffix === 'string' ? f.suffix.slice(0, AFFIX_MAX) : '';
+  if(rowScope && rowScope.setId){
+    const st = findFrame('set', rowScope.setId);
+    if(st && st.fixedRows && rowScope.rowIndex < fixedRowCountOf(st)){
+      const rp = rowAffixAt(f, 'rowPrefix', rowScope.rowIndex);
+      const rs = rowAffixAt(f, 'rowSuffix', rowScope.rowIndex);
+      if(rp) pre = rp;
+      if(rs) suf = rs;
+    }
+  }
   return (pre || suf) ? { pre, suf } : null;
+}
+function rowAffixAt(f, key, idx){
+  const arr = Array.isArray(f[key]) ? f[key] : null;
+  const v = arr ? arr[idx] : '';
+  return typeof v === 'string' ? v.slice(0, AFFIX_MAX) : '';
+}
+// 行ごとの前後のテキストを設定する(key: 'rowPrefix' | 'rowSuffix')。空欄にした行は、列の設定に戻る。全部空なら、項目から外す
+function setFieldRowAffix(id, key, idx, value){
+  const f = findFrame('field', id);
+  if(!f || (key !== 'rowPrefix' && key !== 'rowSuffix') || !Number.isInteger(idx) || idx < 0 || idx > 999) return;
+  const arr = Array.isArray(f[key]) ? f[key].map(x => (typeof x === 'string' ? x : '')) : [];
+  while(arr.length <= idx) arr.push('');
+  arr[idx] = String(value).trim().slice(0, AFFIX_MAX);
+  while(arr.length && !arr[arr.length - 1]) arr.pop();
+  if(arr.length) f[key] = arr; else delete f[key];
+  render();
+}
+// 設定パネル: 行の数を固定した表形式の列だけ、「行ごとに変える」欄
+function rowAffixEditorHtml(f){
+  const st = isFieldInsideSet(f.id);
+  if(!st || !st.fixedRows || !fieldAcceptsAffix(f)) return '';
+  const n = fixedRowCountOf(st);
+  const used = [0, 1].some(k => (Array.isArray(f[k ? 'rowSuffix' : 'rowPrefix']) ? f[k ? 'rowSuffix' : 'rowPrefix'] : []).some(x => typeof x === 'string' && x));
+  const rows = Array.from({ length: n }, (_, i) => {
+    const label = rowLabelOf(st, i).trim() || `${i + 1}行目`;
+    return `<div class="row-affix-row"><span class="row-affix-label" title="${escAttr(label)}">${esc(label)}</span>
+      <input type="text" maxlength="${AFFIX_MAX}" placeholder="${escAttr(f.prefix || '前')}" value="${escAttr(rowAffixAt(f, 'rowPrefix', i))}" onchange="setFieldRowAffix(${jsArg(f.id)},'rowPrefix',${i},this.value)" aria-label="${escAttr(label + 'の前に付けるテキスト')}">
+      <input type="text" maxlength="${AFFIX_MAX}" placeholder="${escAttr(f.suffix || '後ろ')}" value="${escAttr(rowAffixAt(f, 'rowSuffix', i))}" onchange="setFieldRowAffix(${jsArg(f.id)},'rowSuffix',${i},this.value)" aria-label="${escAttr(label + 'の後ろに付けるテキスト')}"></div>`;
+  }).join('');
+  return `<details class="row-affix"${used ? ' open' : ''}><summary>前後のテキストを、行ごとに変える</summary>
+    <p class="muted small">入れた行だけ、上の列の設定の代わりに使います。空欄の行は、列の設定のままです。</p>
+    <div class="row-affix-row row-affix-head"><span></span><span>前</span><span>後ろ</span></div>${rows}</details>`;
 }
 function renderFieldInput(f, rowScope){
   const core = renderFieldInputCore(f, rowScope);
-  const a = fieldAffixOf(f);
+  const a = fieldAffixOf(f, rowScope);
   if(!a) return core;
   // 背の高い入力欄(複数行・画像)は、前後のテキストを上端に揃える(CSSの.is-multiline/.is-image)
   const cls = f.type === 'multiline' ? ' is-multiline' : (f.type === 'image' ? ' is-image' : '');
@@ -7167,6 +7241,7 @@ function renderPanelBody(kind, f){
     const affixEditor = fieldAcceptsAffix(f)
       ? `<label><span>入力欄の前に付けるテキスト（任意）</span><input type="text" maxlength="${AFFIX_MAX}" placeholder="例: ¥" value="${escAttr(f.prefix ?? '')}" onchange="setFieldAffix(${jsArg(f.id)},'prefix',this.value)"></label>`
         + `<label><span>入力欄の後ろに付けるテキスト（任意）</span><input type="text" maxlength="${AFFIX_MAX}" placeholder="例: 点" value="${escAttr(f.suffix ?? '')}" onchange="setFieldAffix(${jsArg(f.id)},'suffix',this.value)"></label>`
+        + rowAffixEditorHtml(f)
       : '';
     return labelInput + spanInput + renderFieldTypeEditor(f) + affixEditor + chatEditor;
   }
@@ -7951,6 +8026,7 @@ const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシー
 - 中の項目の書き方は上と同じ。"span" の代わりに "width"（列の太さ。1以上）
 - 任意: "initialRows": 3（最初の行数。0〜50）
 - 行数を固定する場合: "fixedRows": true, "initialRows": 3, "rowLabels": ["頭", "胴", "足"]（行の見出し）
+  - 行数を固定した表形式の項目には、行ごとの前後の文字も付けられる: "rowPrefix": ["+", "", ""], "rowSuffix": ["点", "点", "%"]（行の順。空の行は、その項目の "prefix" / "suffix" を使う）
 - 1行を2段にする場合: 中の fields の区切りたい位置に { "id": "br_1", "kind": "break", "label": "" }
 
 # 参照できる範囲
