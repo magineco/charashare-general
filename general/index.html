@@ -3097,7 +3097,7 @@ function sampleTemplateScaffold(){
 // 確認用のキャラクター(テンプレートの編集画面のプレビュー)。見本の値はここに入れる
 function sampleCharacterScaffold(){
   return {
-    values: { f_charName: 'サンプルキャラクター', f_sClass: '戦士', f_sLevel: 2 },
+    values: { f_sClass: '戦士', f_sLevel: 2 },
     sets: {
       set_sAbility: [{ ab_base: 4 }, { ab_base: 3 }, { ab_base: 50 }],
       set_sItems: [
@@ -4214,10 +4214,10 @@ function hasRandomListFields(){
 // 抽選の対象になる選択肢。値が空の選択肢(データリストの空行等)は選ばない。同じ値の
 // 選択肢が複数あれば、その数だけ選ばれやすくなる(重複を除かない。これで2d6のような
 // 偏りのある分布も、選択肢の個数で表せる)。
-// データリストから選ぶもので「出現確率の列」(f.randomWeight)を選んでいる時は、その列の値(数字)を
+// データリストから選ぶもので「出現頻度の列」(f.randomWeight)を選んでいる時は、その列の値(数字)を
 // 重みとして使う: 重みが大きい行ほど出やすい(合計に対する割合。100の合計でなくてよい)。
 // 数字として読めない・0以下・空欄の行は、重み0として抽選から外す(toCalcNumberの読み方)。
-// 列を選んでいなければ、全て同じ確率。
+// 列を選んでいなければ、どれも同じ頻度。
 function randomCandidates(f, rowScope){
   const options = listOptionsOf(f, rowScope).filter(o => o.value !== '' && o.value != null);
   if(!(f.kind === 'ref' && f.refType === 'listFilter' && f.randomWeight)) return options;
@@ -7810,22 +7810,32 @@ function renderListFilterEditor(f){
     }).join('');
     const allCols = [...(dl.conditionColumns || []), ...(dl.contentColumns || [])];
     html += `<label><span>選択肢として表示する列</span><select onchange="applyPatch('field','${f.id}',{optionLabel:this.value})"><option value="">(選択)</option>${allCols.map(c => `<option value="${escAttr(c)}" ${f.optionLabel === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
-    const hasCustomValue = !!f.optionValue;
+    // チェックを入れた直後(列は未選択)は、テンプレートに何も書かず、画面の上の印(listFilterCustomValueOpen)でチェックありにする。
+    // 空の optionValue('')は「設定なし」と同じ扱い(2026-12-11以前の不具合で、テンプレートに '' が残っていることがある)
+    const hasCustomValue = !!f.optionValue || listFilterCustomValueOpen.has(f.id);
     html += checkboxToggleHtml(hasCustomValue, `onchange="toggleListFilterCustomValue('${f.id}',this.checked)"`, '表示文字と別の値を保存する(通常は不要)');
     if(hasCustomValue){
-      html += `<label><span>保存する値の列</span><select onchange="applyPatch('field','${f.id}',{optionValue:this.value})"><option value="">(選択)</option>${allCols.map(c => `<option value="${escAttr(c)}" ${f.optionValue === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+      html += `<label><span>保存する値の列</span><select onchange="setListFilterOptionValue('${f.id}',this.value)"><option value="">(選択)</option>${allCols.map(c => `<option value="${escAttr(c)}" ${f.optionValue === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
     }
-    // 「リストからランダム」だけ: 出現確率(重み)の列(2026-10-18)。選ばなければ全て同じ確率。
+    // 「リストからランダム」だけ: 出現頻度(重み)の列(2026-10-18。2026-12-11に「出現確率」から呼び方を変えた)。選ばなければ、どれも同じ頻度。
     if(isRandomListField(f)){
-      html += `<label><span>出現確率の列（選ばなければ、等しい確率）</span><select onchange="applyPatch('field','${f.id}',{randomWeight:this.value || undefined})"><option value="">(選ばない)</option>${allCols.map(c => `<option value="${escAttr(c)}" ${f.randomWeight === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+      html += `<label><span>出現頻度の列（選ばなければ、どれも同じ頻度）</span><select onchange="applyPatch('field','${f.id}',{randomWeight:this.value || undefined})"><option value="">(選ばない)</option>${allCols.map(c => `<option value="${escAttr(c)}" ${f.randomWeight === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
     }
   }
   return html;
 }
+// 「表示文字と別の値を保存する」でチェックを入れたが、まだ列を選んでいない項目(画面の上だけの印。保存しない)
+const listFilterCustomValueOpen = new Set();
 function toggleListFilterCustomValue(id, checked){
   const f = findFrame('field', id); if(!f) return;
-  if(checked){ if(!f.optionValue) f.optionValue = ''; }
-  else { delete f.optionValue; }
+  if(checked){ if(!f.optionValue){ delete f.optionValue; listFilterCustomValueOpen.add(id); } }
+  else { delete f.optionValue; listFilterCustomValueOpen.delete(id); }
+  render();
+}
+function setListFilterOptionValue(id, value){
+  const f = findFrame('field', id); if(!f) return;
+  if(value){ f.optionValue = value; }
+  else { delete f.optionValue; listFilterCustomValueOpen.add(id); }
   render();
 }
 function setListFilterDataList(id, dlId){
@@ -8566,7 +8576,7 @@ function findColumnReferences(dlId, columnName){
     if(f.refType === 'lookup' && f.output === columnName && f.output !== ROW_LABEL_REF) refs.push(`項目「${label}」の出力する列`);
     if(f.refType === 'listFilter' && f.optionLabel === columnName) refs.push(`項目「${label}」の表示に使う列`);
     if(f.refType === 'listFilter' && f.optionValue === columnName) refs.push(`項目「${label}」の値として使う列`);
-    if(f.refType === 'listFilter' && f.randomWeight === columnName) refs.push(`項目「${label}」の出現確率に使う列`);
+    if(f.refType === 'listFilter' && f.randomWeight === columnName) refs.push(`項目「${label}」の出現頻度に使う列`);
   });
   return refs;
 }
