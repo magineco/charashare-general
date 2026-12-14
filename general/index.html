@@ -1052,10 +1052,93 @@
   }
   .legal-footer a{ color:var(--muted); text-decoration:underline; }
   .legal-footer a:hover{ color:var(--accent); }
+  /* トップ画面の下の説明(2026-12-14、AdSenseの再審査に向けて、利用者の依頼)。何ができるか・使い方・よくある質問・更新履歴を、
+     画面を開いた人とクローラーの両方が読めるよう、HTMLに直接書く(JSで描画しない)。トップ画面でだけ見せ、それ以外の画面
+     (編集・共有ビュー等)では body.about-hidden で隠す(syncAboutVisibility())。共有リンクで直接開いた時は、最初の描画の前から隠す */
+  .site-about{ max-width:640px; margin:0 auto; padding:8px 20px 48px; line-height:1.8; }
+  body.about-hidden .site-about{ display:none; }
+  .site-about h2{ font-size:1.35rem; margin:40px 0 14px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  .site-about h2:first-child{ margin-top:0; }
+  .site-about p{ margin:0 0 12px; }
+  .site-about dl{ margin:0; }
+  .site-about dt{ font-weight:600; margin-top:14px; }
+  .site-about dd{ margin:2px 0 0; color:var(--muted); }
+  .site-about ol, .site-about ul{ margin:0 0 12px; padding-left:1.4em; }
+  .site-about li{ margin-bottom:6px; }
+  .site-about a{ color:var(--accent); }
+  .site-about .about-history li{ color:var(--muted); }
+  .site-about .about-history time{ display:inline-block; min-width:6.5em; color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:0.9rem; }
 </style>
 </head>
 <body>
+<script>
+  // 共有リンク(char指定、またはtpl指定かつ'author'以外)で開いた時は、説明(.site-about)を最初から隠す(上の広告の判定と同じ)
+  (function(){
+    var params = new URLSearchParams(location.search);
+    var tpl = params.get('tpl');
+    if(params.get('char') || (tpl && tpl !== 'author')) document.body.classList.add('about-hidden');
+  })();
+</script>
 <div id="app"></div>
+<section class="site-about" aria-label="キャラシェア・ジェネラルについて">
+  <h2>キャラシェア・ジェネラルとは</h2>
+  <p>キャラシェア・ジェネラルは、どんなTRPGシステムにも使えるWebキャラクターシートを、ブラウザだけで作れるツールです。システムの作者やGMが「テンプレート」（シートの型）を作って共有リンクを渡すと、プレイヤーはそのリンクを開くだけで、ログインせずにキャラクターを作れます。サーバーの準備やコーディングは要りません。</p>
+  <p>作ったテンプレートやキャラクターのデータは、あなたのGoogle Driveに置かれ、運営のサーバーには残りません。ログインしなくても、その場でシートを作ってファイルとしてダウンロードできます。利用は無料です。</p>
+  <p>キャラシを作れると同時に、"シート"なら色々作れるので、NPCシート・モンスターシート・セッションシートなども作れます。</p>
+
+  <h2>できること</h2>
+  <dl>
+    <dt>項目の配置と見た目</dt>
+    <dd>カテゴリーの中に項目を並べ、横幅や列の数、シートの色を変えられます。キャラクターの画像を置く場所も作れます。入力欄の前後に「Lv」「kg」のような文字を添えることもできます。</dd>
+    <dt>計算式</dt>
+    <dd>能力値から修正値やHPを自動で計算します。割り算の切り上げ・切り捨ても選べます。</dd>
+    <dt>リストから選ぶ・ランダムに決める</dt>
+    <dd>種族や職業を選択肢から選んだり、🎲のボタンでダイスを振って決めたりできます。データリスト（表）を用意すれば、選んだ内容に応じて候補を絞り込めます。</dd>
+    <dt>表形式</dt>
+    <dd>能力値の表や所持品の一覧のように、同じ項目を行ごとに繰り返せます。行の数を固定して見出しを付けたり、重量×個数の合計を集計したりもできます。</dd>
+    <dt>チャットパレット</dt>
+    <dd>「2d6+{肉体修正値} 肉体判定」のような判定用の文字列を、シートの値から作ります。</dd>
+    <dt>ココフォリア・ユドナリウムへの出力</dt>
+    <dd>キャラクターを、オンラインセッションツールのコマとして持ち出せます。ステータス・パラメータ・チャットパレットの出し方は、「連携用設定」でまとめて決めます。</dd>
+    <dt>共有リンク</dt>
+    <dd>テンプレートもキャラクターも、リンク1つで見せられます。共有リンクから、Googleアカウントの情報をたどることはできません。</dd>
+    <dt>AIに相談する</dt>
+    <dd>AIにシートを作らせるための推奨プロンプトを、ここからコピーできます。添付する資料については、必ず各権利を守ってお使いください。</dd>
+    <dt>パーティービュー</dt>
+    <dd>仲間のキャラクターの共有リンクをまとめて、パーティーの一覧表を作れます（<a href="../partyview/">キャラシェア・パーティービュー</a>）。</dd>
+  </dl>
+
+  <h2>使い方</h2>
+  <ol>
+    <li>上の「テンプレートを作る」で「ログインなしで作る」を押すと、見本の入ったテンプレートが開きます。「機能サンプル」のカテゴリーを消せば、そこから作り始められます。</li>
+    <li>項目を押すと、右側に設定が出ます。名前・データの種類・計算式などを決め、「確認画面に切替」で、プレイヤーから見た姿を確かめます。</li>
+    <li>Googleアカウントでログインして「Driveに保存」し、「共有リンクを作成」でURLを発行します。</li>
+    <li>そのURLをプレイヤーに渡します。プレイヤーはリンクを開いてキャラクターを作り、自分のDriveに保存したり、共有リンクで見せたりできます。</li>
+  </ol>
+
+  <h2>よくある質問</h2>
+  <ul>
+    <li><a href="./faq.html">自分でサーバーを用意する必要はありますか?</a></li>
+    <li><a href="./faq.html">プレイヤー側もGoogleアカウントでのログインが必要ですか?</a></li>
+    <li><a href="./faq.html">テンプレートに、TRPGシステムのルールや文章をそのまま使ってもいいですか?</a></li>
+    <li><a href="./faq.html">自分が販売している(または販売予定の)TRPG作品のキャラクターシートとして使ってもいいですか?</a></li>
+  </ul>
+  <p>ほかの質問は、<a href="./faq.html">よくある質問</a>のページにまとめています。</p>
+
+  <h2>更新履歴</h2>
+  <ul class="about-history">
+    <li><time datetime="2026-12-14">2026/12/14</time>外部連携で、表形式の列のラベルの書き方（[見出し]・[項目名]）を変えられるように変更。チャットパレットの[ラベル名]の呼び方を[項目名]に変更（[ラベル名]も引き続き使えます）</li>
+    <li><time datetime="2026-12-11">2026/12/11</time>「表示文字と別の値を保存する」のチェックが入らない不具合を修正。「出現確率の列」の呼び方を「出現頻度の列」に変更</li>
+    <li><time datetime="2026-12-06">2026/12/06</time>ユドナリウムとの連携を追加。チャットパレット・ココフォリア・ユドナリウムへの出力設定を「連携用設定」にまとめました。新規作成時のサンプルを一新</li>
+    <li><time datetime="2026-12-01">2026/12/01</time>「AIに相談する」ボタンを追加</li>
+    <li><time datetime="2026-11-27">2026/11/27</time>行数を固定した表形式について、外部からの参照と、表同士で参照する機能を実装・強化</li>
+    <li><time datetime="2026-11-21">2026/11/21</time>入力欄の前後に、文字を入れて置けるように変更。一行の中に縦幅の違う項目がある時、入力欄の上の辺を基準にそろえるように変更</li>
+    <li><time datetime="2026-10-29">2026/10/29</time>「インプット」を「項目」、「インプットセット」を「表形式」に呼び方を変更</li>
+    <li><time datetime="2026-10-25">2026/10/25</time>ココフォリアへの出力に対応</li>
+    <li><time datetime="2026-10-16">2026/10/16</time>キャラシェア・パーティービューを公開</li>
+    <li><time datetime="2026-09-19">2026/09/19</time>キャラシェア・ジェネラルを公開</li>
+  </ul>
+</section>
 <footer class="legal-footer">
   <p>
     キャラシェア・ジェネラルは、利用者自身が任意のTRPGシステム向けの
@@ -2767,6 +2850,10 @@ function syncAdVisibility(){
   document.body.classList.toggle('ads-hidden', !adsAllowed);
   (window.adsbygoogle = window.adsbygoogle || []).pauseAdRequests = adsAllowed ? 0 : 1;
 }
+// トップ画面の下の説明(.site-about)は、トップ画面でだけ見せる(2026-12-14)
+function syncAboutVisibility(){
+  document.body.classList.toggle('about-hidden', state.screen !== 'top');
+}
 // 画面(state.screen)が切り替わった描画では、以前の画面でのスクロール位置を
 // 持ち越さず、最上部から表示する(2026-10-16。スクロールしてから一覧→
 // テンプレート編集のように遷移すると、新しい画面が途中の位置で表示されて
@@ -2924,6 +3011,7 @@ function render(opts){
     pendingRenderTimer = null;
   }
   syncAdVisibility();
+  syncAboutVisibility();
   navTrackScreen();
   if(state.screen !== 'browse') browseScrollTarget = null;
   const toTop = (lastRenderedScreen !== null && lastRenderedScreen !== state.screen) || !!(opts && opts.scrollTop);
@@ -4788,8 +4876,9 @@ function renderSetRow(set, row, idx, rowCount){
  * 各インプット自身が「チャットパレットに出す」(chatEnabled)かどうかと、
  * 出力フォーマット(chatTemplate)を持つ(設定は renderChatPaletteEditor 側)。
  * chatTemplate内の[この値]は、その項目自身の現在の表示値に、
- * [ラベル名]は自身の現在のラベルに置き換わる(他の項目のIDを書かせる
- * 必要がない)。
+ * [項目名]は自身の現在のラベルに置き換わる(他の項目のIDを書かせる
+ * 必要がない)。[項目名]は、2026-12-14までは[ラベル名]と書いていた(利用者の依頼で、
+ * 呼び方を[項目名]に統一した)。保存済みのテンプレートのため、[ラベル名]も同じ意味で読む。
  * インプットセットの中の項目は、行(rowScope)ごとに繰り返し1行ずつ出力
  * される(攻撃セットなら武器の行数だけ命中・ダメージ行が並ぶ)。この場合
  * だけ[#N]という追加トークンが使え、「同じ行の先頭からN番目の項目の値」
@@ -5284,7 +5373,7 @@ function resolveChatText(f, rowScope, st){
   const valueText = varName ? '{' + varName + '}' : (v === DIV_BY_ZERO_ERROR ? 'ゼロで割っています' : String(v ?? ''));
   let text = String(f.chatTemplate || '')
     .replaceAll('[この値]', valueText)
-    .replaceAll('[ラベル名]', f.label);
+    .replace(/\[(?:項目名|ラベル名)\]/g, () => f.label);
   if(rowScope){
     text = text.replace(/\[#(\d+)\]/g, (m, n) => {
       const num = parseInt(n, 10);
@@ -5696,7 +5785,11 @@ function setSectionInitialCollapsed(id, closed){
  *   (表示名の付け替え、最大値は別の項目や決まった数でよい、複数の項目をメモにまとめる)。
  * - 設定が無いテンプレートは、項目の名称・種類から自動で振り分けた「仮の設定」で出力する。
  *
- * template.ccfolia = { v:1, fields:{ [項目ID]: { role, label?, maxFieldId?, maxValue? } } }
+ * template.ccfolia = { v:1, fields:{ [項目ID]: { role, label?, maxFieldId?, maxValue?, labelFormat? } } }
+ *   labelFormat(2026-12-14): 行の数を固定した表形式の列で、ステータス・パラメータの時だけ有効。ラベルの書き方で、[見出し](その行の見出し。
+ *   空なら「N行目」)と[項目名](列の名称。labelがあればそちら)が置き換わる。[ラベル名]も[項目名]と同じ意味で読む(以前の書き方)。
+ *   無い・空なら、これまでどおり「[見出し] [項目名]」(CCFOLIA_DEFAULT_LABEL_FORMAT)。同じ日にテスト環境だけで出した
+ *   headingOnly: true は、labelFormat: '[見出し]' として読む(ccfoliaEntryOf())
  *   role: 'name' | 'initiative' | 'status' | 'param' | 'memo' | 'skip'(出さない)。
  *   fieldsに無い項目は「未設定」(設定が1つでもある時は、ココフォリアに出さない)。
  *   対象はカテゴリー直下のインプット・計算式等と、行の数を固定した表形式の列(ステータス・パラメータ・出さない、だけ。下のCCFOLIA_ROW_LABEL_SEPARATORの説明)。
@@ -5715,6 +5808,7 @@ const CCFOLIA_MAX_LABEL_LENGTH = 60;
  * 行数が固定でない表形式は、行に見出しが無いので対象外(チャットパレットだけ)。
  * 自動の仮設定(ccfoliaAutoEntries)には含めない(既存の出力を、設定なしで変えないため。列は「未設定」から、作者が選ぶ)。 */
 const CCFOLIA_ROW_LABEL_SEPARATOR = ' '; // 行の見出しと列の名称の区切り(半角スペース)
+const CCFOLIA_DEFAULT_LABEL_FORMAT = '[見出し]' + CCFOLIA_ROW_LABEL_SEPARATOR + '[項目名]'; // 表形式の列のラベルの書き方の初期値
 const CCFOLIA_NAME_LABELS = ['キャラクター名', 'キャラ名', 'キャラクターの名前', '名前', '氏名', 'pc名', 'name'];
 const CCFOLIA_INITIATIVE_LABELS = ['イニシアチブ', 'イニシアティブ', '行動値', '先攻値', 'initiative'];
 let ccfoliaRowMap = null; // 設定画面の描画中だけ持つ、項目ID→resolveの結果
@@ -5772,7 +5866,12 @@ function ccfoliaEntryOf(cfg, f, st){
   const e = cfg.fields[f.id];
   if(!e || typeof e !== 'object') return null;
   if(!ccfoliaRolesFor(f, st || null).includes(e.role)) return null;
-  const out = { role: e.role, label: typeof e.label === 'string' ? e.label.slice(0, CCFOLIA_MAX_LABEL_LENGTH) : '', maxFieldId: '', maxValue: null };
+  const out = { role: e.role, label: typeof e.label === 'string' ? e.label.slice(0, CCFOLIA_MAX_LABEL_LENGTH) : '', maxFieldId: '', maxValue: null,
+    labelFormat: '' };
+  if(st && (e.role === 'status' || e.role === 'param')){
+    if(typeof e.labelFormat === 'string') out.labelFormat = e.labelFormat.trim().slice(0, CCFOLIA_MAX_LABEL_LENGTH);
+    else if(e.headingOnly === true) out.labelFormat = '[見出し]';
+  }
   if(e.role === 'status'){
     if(typeof e.maxFieldId === 'string' && e.maxFieldId !== f.id && ccfoliaMaxCandidates(f, st || null).some(x => x.id === e.maxFieldId)) out.maxFieldId = e.maxFieldId;
     else if(typeof e.maxValue === 'number' && Number.isFinite(e.maxValue)) out.maxValue = e.maxValue;
@@ -5852,7 +5951,7 @@ function ccfoliaResolveSetColumns(){
       if(kind === 'unsupported'){ out.push({ f, set: st, kind, state: 'unsupported', role: '', label: '', maxFieldId: '', maxValue: null }); return; }
       const e = cfg ? ccfoliaEntryOf(cfg, f, st) : null;
       out.push(e
-        ? { f, set: st, kind, state: 'set', role: e.role, label: e.label, maxFieldId: e.maxFieldId, maxValue: e.maxValue }
+        ? { f, set: st, kind, state: 'set', role: e.role, label: e.label, maxFieldId: e.maxFieldId, maxValue: e.maxValue, labelFormat: e.labelFormat }
         : { f, set: st, kind, state: 'unset', role: '', label: '', maxFieldId: '', maxValue: null });
     });
   }));
@@ -5869,9 +5968,15 @@ function ccfoliaRowHeading(st, idx){
   const h = rowLabelOf(st, idx).trim();
   return h || ((idx + 1) + '行目');
 }
-// ココフォリアに送るラベル: 行の見出し + 区切り + 列の名称(設定した表示名があれば、そちら)
+// ココフォリアに送るラベル: 書き方(labelFormat。空ならこれまでどおり「[見出し] [項目名]」)の[見出し]を行の見出しに、
+// [項目名]([ラベル名]も同じ)を列の名称(設定した表示名があれば、そちら)に置き換えたもの(ユドナリウム・チャットパレットの変数も同じラベルを使う)。
+// 1回の置き換えで済ませ、見出し・名称の文字を、もう一度トークンとして読まない。置き換えた結果が空なら、初期値の書き方に戻す
 function ccfoliaSetColumnLabel(r, idx){
-  return (ccfoliaRowHeading(r.set, idx) + CCFOLIA_ROW_LABEL_SEPARATOR + (r.label || r.f.label).trim()).slice(0, CCFOLIA_MAX_LABEL_LENGTH * 2);
+  return ccfoliaFormatColumnLabel(r.labelFormat, ccfoliaRowHeading(r.set, idx), (r.label || r.f.label).trim());
+}
+function ccfoliaFormatColumnLabel(format, heading, name){
+  const fill = fmt => String(fmt).replace(/\[(見出し|項目名|ラベル名)\]/g, (m, k) => k === '見出し' ? heading : name).trim();
+  return (fill(format || CCFOLIA_DEFAULT_LABEL_FORMAT) || fill(CCFOLIA_DEFAULT_LABEL_FORMAT)).slice(0, CCFOLIA_MAX_LABEL_LENGTH * 2);
 }
 
 /* --- 書き出し --- */
@@ -6519,9 +6624,10 @@ function ccfoliaFieldControlsHtml(f, st){
   let extra = '';
   if(st && (r.role === 'status' || r.role === 'param')){
     const example = ccfoliaSetColumnLabel(r, 0);
-    const sepText = CCFOLIA_ROW_LABEL_SEPARATOR === ' ' ? '半角スペース' : '「' + CCFOLIA_ROW_LABEL_SEPARATOR + '」';
     extra += `<label><span>外部連携での列の名称（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`
-      + `<p class="muted small">ラベルは、「行の見出し」と「列の名称」を${esc(sepText)}でつないだものになります。例：1行目 →「${esc(example)}」（${fixedRowCountOf(st)}行ぶん出ます。見出しが空の行は「N行目」になります）</p>`;
+      + `<label><span>ラベルの書き方</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" value="${escAttr(r.labelFormat || CCFOLIA_DEFAULT_LABEL_FORMAT)}" onchange="setCcfoliaLabelFormat(${idArg},this.value)"></label>`
+      + `<p class="muted small">[見出し]=その行の見出し（空の行は「N行目」）、[項目名]=上の列の名称に置き換わります。例：1行目 →「${esc(example)}」（${fixedRowCountOf(st)}行ぶん出ます）。空欄にすると、初めの「${esc(CCFOLIA_DEFAULT_LABEL_FORMAT)}」に戻ります</p>`
+      + ccfoliaLabelFormatWarnings(r, st);
   } else if(r.role === 'status' || r.role === 'param' || r.role === 'memo'){
     extra += `<label><span>外部連携での表示名（空欄なら、設定済みの名称）</span><input type="text" maxlength="${CCFOLIA_MAX_LABEL_LENGTH}" placeholder="${escAttr(f.label)}" value="${escAttr(r.label)}" onchange="setCcfoliaLabel(${idArg},this.value)"></label>`;
   }
@@ -6575,6 +6681,10 @@ function setCcfoliaRole(id, role){
   const prev = cfg.fields[id] || {};
   const e = { role };
   if(prev.label && (role === 'status' || role === 'param' || role === 'memo')) e.label = prev.label;
+  if(role === 'status' || role === 'param'){
+    if(typeof prev.labelFormat === 'string') e.labelFormat = prev.labelFormat;
+    else if(prev.headingOnly === true) e.labelFormat = '[見出し]';
+  }
   if(role === 'status' && prev.role === 'status'){
     if(prev.maxFieldId) e.maxFieldId = prev.maxFieldId;
     if(typeof prev.maxValue === 'number') e.maxValue = prev.maxValue;
@@ -6588,6 +6698,30 @@ function setCcfoliaLabel(id, v){
   const t = String(v).trim().slice(0, CCFOLIA_MAX_LABEL_LENGTH);
   if(t) e.label = t; else delete e.label;
   render();
+}
+// 表形式の列のラベルの書き方(2026-12-14、利用者の依頼)。空欄・初期値と同じなら持たない(これまでどおりの出し方)
+function setCcfoliaLabelFormat(id, v){
+  const e = ccfoliaEnsureEntry(id);
+  const st = isFieldInsideSet(id);
+  if(!e || !st || !(e.role === 'status' || e.role === 'param')) return;
+  const t = String(v).trim().slice(0, CCFOLIA_MAX_LABEL_LENGTH);
+  delete e.headingOnly;
+  if(t && t !== CCFOLIA_DEFAULT_LABEL_FORMAT) e.labelFormat = t; else delete e.labelFormat;
+  render();
+}
+// 書き方の注意: [見出し]が無いと全部の行が同じラベルになる。同じ表形式の、ステータス・パラメータの他の列とラベルがぶつかる
+function ccfoliaLabelFormatWarnings(r, st){
+  const warn = [];
+  const rows = fixedRowCountOf(st);
+  if(rows > 1 && !/\[見出し\]/.test(r.labelFormat || CCFOLIA_DEFAULT_LABEL_FORMAT)) warn.push('[見出し]が入っていないので、すべての行が同じラベルになります');
+  const mine = new Set(Array.from({ length: rows }, (_, i) => ccfoliaSetColumnLabel(r, i)));
+  ccfoliaSetRows().forEach(c => {
+    if(c.set !== st || c.f.id === r.f.id || c.state !== 'set' || !(c.role === 'status' || c.role === 'param')) return;
+    for(let i = 0; i < rows; i++){
+      if(mine.has(ccfoliaSetColumnLabel(c, i))){ warn.push('「' + c.f.label + '」の列と同じラベル（「' + ccfoliaSetColumnLabel(c, i) + '」など）になります'); break; }
+    }
+  });
+  return warn.map(w => `<p class="muted small term-warning">⚠ ${esc(w)}</p>`).join('');
 }
 function setCcfoliaMaxMode(id, mode){
   const f = findFrame('field', id);
@@ -7248,11 +7382,11 @@ function renderPanelBody(kind, f){
   return '';
 }
 // システム作者が「この項目の値をチャットパレットにどう出すか」を決める
-// 設定パネル。[この値]/[ラベル名]という日本語トークンにしているのは、
+// 設定パネル。[この値]/[項目名](以前は[ラベル名]。今も読む)という日本語トークンにしているのは、
 // 作者が内部ID(f_xxxxx)を知らなくても自分自身の値・名称を埋め込める
 // ようにするため(他項目のIDを書かせる既存のchatTemplates[]方式は、
 // 編集UIが無いまま据え置かれていたため今回廃止し、この方式に一本化した)。
-// インプットセットの中の項目でも[この値]/[ラベル名]は同様に使える
+// インプットセットの中の項目でも[この値]/[項目名]は同様に使える
 // (この項目自身の値・名称)。さらに[#1]のような番号付きトークンも
 // 使える。これは「同じ行の先頭からN番目の項目の値」に置き換わる
 // (例:攻撃セットの1列目が武器名なら[#1]で「ロングソード」等の行ごとの
@@ -7276,8 +7410,8 @@ function renderChatPaletteEditor(f){
   // [見出し]は、見出しを持てる(行数を固定した)表形式の時だけ案内する
   const headingHint = st && st.fixedRows ? '[見出し]=この行の見出しに置き換わります。' : '';
   const hint = st
-    ? `<p class="muted small">[この値]=この項目の現在の値、[ラベル名]=この項目の現在の名称に置き換わります。${headingHint}[#1]のように書くと、同じ行の先頭から数えて1番目の項目の値に置き換わります(列の並び順で指定します)。[#0]と書くと、何行目かを数字にした値となります(一番上を1とします)。</p>`
-    : `<p class="muted small">[この値]=この項目の現在の値、[ラベル名]=この項目の現在の名称に置き換わります。</p>`;
+    ? `<p class="muted small">[この値]=この項目の現在の値、[項目名]=この項目の現在の名称に置き換わります。${headingHint}[#1]のように書くと、同じ行の先頭から数えて1番目の項目の値に置き換わります(列の並び順で指定します)。[#0]と書くと、何行目かを数字にした値となります(一番上を1とします)。</p>`
+    : `<p class="muted small">[この値]=この項目の現在の値、[項目名]=この項目の現在の名称に置き換わります。</p>`;
   return checkbox
     + `<label><span>出力形式</span><input type="text" value="${escAttr(tpl)}" onchange="updateChatTemplate('${f.id}',this.value)"></label>`
     + hint
@@ -7287,7 +7421,7 @@ function toggleChatPalette(id, checked){
   const f = findFrame('field', id); if(!f) return;
   f.chatEnabled = checked;
   if(checked && !f.chatTemplate){
-    f.chatTemplate = isFieldInsideSet(id) ? 'NdX+[この値] [#1]' : 'NdX+[この値] [ラベル名]';
+    f.chatTemplate = isFieldInsideSet(id) ? 'NdX+[この値] [#1]' : 'NdX+[この値] [項目名]';
   }
   const order = ensureChatOrder();
   if(checked){
@@ -8051,8 +8185,8 @@ const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシー
 - 行が20行を超える場合は "rows": [] にして、(2) でタブ区切りの表をコードブロックで出力する。1行目は列名で、条件列の名前の先頭にだけ _ を付ける（この例では「_名前」と「体力補正」をタブで区切る）
 
 # チャットパレット（任意）
-- 出したい項目に "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" を付け、その id を chatOrder に並べる
-- [この値] は項目の値、[ラベル名] は項目の表示名。表形式の中では、[#1] が同じ行の1列目の値、[#0] が行番号
+- 出したい項目に "chatEnabled": true, "chatTemplate": "2d6+[この値] [項目名]判定" を付け、その id を chatOrder に並べる
+- [この値] は項目の値、[項目名] は項目の表示名。表形式の中では、[#1] が同じ行の1列目の値、[#0] が行番号、[見出し] がその行の見出し
 - ダイスの式と説明の間は、半角スペースで区切る
 - 値が変わる項目（能力値の修正値など）を、ココフォリア・ユドナリウムのコマの値で置き換えたい時は "chatVar": true を付ける（[この値] が {項目名} の形で出る）。使うのは、ステータス・パラメータとしてコマに出る項目だけ
 - 固定の1行（見出しなど）は、chatFreeTexts に { "id": "ct_1", "text": "//---判定" } を入れ、その id を chatOrder に並べる
@@ -8067,8 +8201,8 @@ ${AI_FENCE}json
       "fields": [
         { "id": "f_name", "label": "名前", "type": "string", "kind": "input", "span": 2 },
         { "id": "f_race", "label": "種族", "type": "list", "kind": "ref", "refType": "listFilter", "dataList": "dl_race", "optionLabel": "名前", "match": [], "span": 2 },
-        { "id": "f_str", "label": "体力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" },
-        { "id": "f_int", "label": "知力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [ラベル名]判定" },
+        { "id": "f_str", "label": "体力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [項目名]判定" },
+        { "id": "f_int", "label": "知力", "type": "number", "kind": "input", "defaultValue": 3, "chatEnabled": true, "chatTemplate": "2d6+[この値] [項目名]判定" },
         { "id": "f_raceBonus", "label": "種族の補正", "type": "number", "kind": "ref", "refType": "lookup", "dataList": "dl_race", "match": [ { "key": "名前", "field": "f_race" } ], "output": "体力補正" },
         { "id": "f_hp", "label": "HP", "type": "number", "kind": "ref", "refType": "formula", "terms": [ { "op": null, "field": "f_str" }, { "op": "×", "value": 3 }, { "op": "+", "field": "f_raceBonus" } ] }
       ],
