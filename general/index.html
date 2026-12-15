@@ -293,6 +293,13 @@
     .group-grid > .frame-field{ display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; row-gap:4px; justify-content:normal; }
     .group-grid > .frame-field > .field-label-row{ align-self:end; }
     .group-grid > .frame-field > :not(.field-label-row){ align-self:start; }
+    /* 項目が2行ぶんを占めるので、同じグリッドに入る、横幅を決めた表形式(2026-12-15)とテキストも2行ぶんにする。1行ぶんのままだと、
+       その隣の空いた1行に次の項目が入り、以降の項目が1行ずつ段違いになる(利用者の指摘)。表形式は、見出し(タイトルと追加ボタン)を
+       名称の行に下揃え、表を入力欄の行に上揃えにして、隣の項目と入力欄の上端をそろえる */
+    .group-grid > .frame-set-span{ display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; row-gap:6px; }
+    .group-grid > .frame-set-span > .set-header{ align-self:end; margin-bottom:0; }
+    .group-grid > .frame-set-span > :not(.set-header){ align-self:start; }
+    .group-grid > .frame-text:not(.frame-text-full){ grid-row:span 2; align-self:start; }
   }
   /* フィフス版の個々のインプット見出し(.field label{color:var(--muted)})に
      合わせる。見出し・テーブルヘッダーと同じ強さの明るいアクセント色を
@@ -474,6 +481,18 @@
      のコメント参照)。2026-11-07から、掴んでいる項目そのものを、置いた後の位置に動かして見せる
      (ライブプレビュー)。動かしている項目は薄く、アクセントカラーの点線で囲む(.is-dragging)。
      .dnd-ghostはポインタに付いて動くカード(setDragImage()で使う、画面外に置いたものを一瞬だけ描画させる)。 */
+  /* 自由入力の欄(選ぶ)の候補の一覧(openCombo())。欄の右端に、候補があることを示す▾を出す */
+  .combo-pop{
+    position:fixed; z-index:400; overflow-y:auto; max-width:calc(100vw - 8px);
+    background:var(--surface-2); color:var(--text); border:1px solid var(--accent); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,0.4);
+  }
+  .combo-item{ padding:8px 10px; cursor:pointer; line-height:1.4; overflow-wrap:anywhere; }
+  .combo-item:hover, .combo-item.is-active{ background:var(--accent); color:#14161b; }
+  .combo-item.is-current::after{ content:'✓'; margin-left:8px; }
+  input[data-combo]{
+    padding-right:26px !important; background-repeat:no-repeat !important; background-position:right 9px center !important; background-size:10px 6px !important;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa1ac' stroke-width='1.6'/%3E%3C/svg%3E") !important;
+  }
   .dnd-ghost{
     position:fixed; top:-1000px; left:0; z-index:9999; max-width:280px;
     padding:6px 12px; border:2px solid var(--accent); border-radius:6px;
@@ -540,7 +559,12 @@
      大きく見積もられ(幅100%の表の幅が、利用できる幅を「無限」として解決される)、縮めても
      元に戻らず、カテゴリーの内側が数百万pxに広がった(2026-10-17)。0なら、残りの幅をそのまま
      もらうだけで、見た目はこれまでと同じ。 */
-  .category-body-row .group-grid{ flex:1 1 0; min-width:0; }
+  .category-body-row > .group-grid{ flex:1 1 0; min-width:0; }
+  /* 画像エリアの横に並べる行数を決めた時(sec.imageArea.rows、2026-12-15)の、画像の横の列。項目のグリッドと表形式を、
+     カテゴリーの本体(.section-body)と同じ間隔で縦に積む */
+  .category-body-side{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:12px; }
+  /* 画像エリアを右に置く(2026-12-15) */
+  .category-body-row.image-right > .category-image-area{ order:2; }
   .category-image-area{ flex:0 0 20%; display:flex; flex-direction:column; gap:6px; }
   /* フィフス版のportrait-frameと同じ「枠はoverflow:hidden固定、imgは
      絶対配置+data-fitに応じて高さ100%/幅auto または 幅100%/高さautoで
@@ -1013,8 +1037,9 @@
        ブラウザが暗黙列を自動生成してしまい、結局複数列のグリッドに
        戻ってラベルが1文字ずつ縦に折り返される不具合があったため、
        子要素側のspanも1列に上書きする。 */
-    .group-grid > .frame-field, .group-grid > .frame-text{ grid-column:1 !important; }
+    .group-grid > .frame-field, .group-grid > .frame-text, .group-grid > .frame-set{ grid-column:1 !important; }
     .category-body-row{ flex-direction:column; }
+    .category-body-row.image-right > .category-image-area{ order:0; }
     /* 画像エリアの幅(%)は--cols同様インラインstyleで個別指定している
        ため、group-gridの列数と同じくここも!importantで上書きする。 */
     .category-image-area{ flex-basis:auto !important; }
@@ -1131,7 +1156,7 @@
 
   <h2>更新履歴</h2>
   <ul class="about-history">
-    <li><time datetime="2026-12-15">2026/12/15</time>行数を固定した表形式で、初期値を行ごとに変えられるように変更。複数並べたチェックボックスと、データリストから選ぶ項目にも初期値を設定できるように変更。項目の設定で、入力例を初期値の上に表示</li>
+    <li><time datetime="2026-12-15">2026/12/15</time>行数を固定した表形式で、初期値を行ごとに変えられるように変更。複数並べたチェックボックスと、データリストから選ぶ項目にも初期値を設定できるように変更。項目の設定で、入力例を初期値の上に表示。画像エリアを左右どちらにも置けるように変更し、画像の横に並べる段数を設定できるように変更。表形式に横幅を設定できるように変更。自由入力を許可した「リストから選ぶ」で、候補の一覧と初期値の入力に対応し、別の値を保存する設定でも表示文字が出るように修正</li>
     <li><time datetime="2026-12-14">2026/12/14</time>外部連携で、表形式の列のラベルの書き方（[見出し]・[項目名]）を変えられるように変更。チャットパレットの[ラベル名]の呼び方を[項目名]に変更（[ラベル名]も引き続き使えます）</li>
     <li><time datetime="2026-12-11">2026/12/11</time>「表示文字と別の値を保存する」のチェックが入らない不具合を修正。「出現確率の列」の呼び方を「出現頻度の列」に変更</li>
     <li><time datetime="2026-12-06">2026/12/06</time>ユドナリウムとの連携を追加。チャットパレット・ココフォリア・ユドナリウムへの出力設定を「連携用設定」にまとめました。新規作成時のサンプルを一新</li>
@@ -1845,8 +1870,7 @@ function characterPreviewValueText(f, rowScope){
   }
   if(raw === undefined || raw === null || raw === '' || typeof raw === 'object') return '';
   if(f.type === 'list'){
-    const opt = listOptionsOf(f, rowScope).find(o => String(o.value) === String(raw));
-    if(opt && opt.label !== undefined && opt.label !== null && opt.label !== '') return String(opt.label);
+    return listDisplayText(f, raw, rowScope);
   }
   return String(raw);
 }
@@ -2209,6 +2233,7 @@ function assertSafeTemplateIds(tpl){
     if(sec.imageArea){
       checkId(sec.imageArea.id); // 2026-10-12: 検査から漏れていた
       checkNum(sec.imageArea.width);
+      checkNum(sec.imageArea.rows);
     }
     checkNum(sec.columns);
     (sec.fields || []).forEach(f => { checkId(f.id); checkFieldNums(f); checkMatchMaps(f); });
@@ -2216,6 +2241,7 @@ function assertSafeTemplateIds(tpl){
     (sec.sets || []).forEach(st => {
       checkId(st.id);
       checkNum(st.initialRows);
+      checkNum(st.span);
       (st.fields || []).forEach(f => { checkId(f.id); checkFieldNums(f); checkMatchMaps(f); });
     });
   });
@@ -3985,28 +4011,55 @@ function renderSectionFrame(sec){
   const cols = clampSectionColumns(sec.columns);
   const imageAreaHtml = renderCategoryImageArea(sec);
   // 項目と表形式を、並び順(sectionItemsInOrder)どおりに出す。連続する項目は1つのグリッド(.group-grid)にまとめ、
-  // 表形式が間に入ったら、グリッドを分ける。先頭の行は、画像エリア+最初の項目の並び(先頭が表形式なら、項目は無し)。
+  // 横幅いっぱいの表形式が間に入ったら、グリッドを分ける。横幅を決めた表形式(set.span、2026-12-15)は、項目と同じグリッドに並ぶ。
   // 並び順が無い従来のテンプレートは、項目→表形式の順で、これまでと同じ見た目になる。
+  const items = sectionItemsInOrder(sec);
+  const blocksHtml = list => sectionBlocksOf(list).map(b => b.set ? renderSetFrame(b.set, cols)
+    : `<div class="group-grid" style="--cols:${cols}">${b.items.map(it => it.kind === 'set' ? renderSetFrame(it.obj, cols) : renderFieldFrame(it.obj, null, cols)).join('')}</div>`).join('');
+  // 追加ボタンは、カテゴリー名の右側(見出しの行)に置く(2026-11-21、利用者の依頼。renderSectionShell())。
+  if(!imageAreaHtml){
+    // 画像エリアが無い: これまでどおり、先頭のグリッドを1段目の箱に入れ、残りを下に並べる(見た目を変えない)
+    const blocks = sectionBlocksOf(items);
+    const first = blocks.length && !blocks[0].set ? blocksHtml(blocks[0].items) : '';
+    const rest = first ? items.slice(blocks[0].items.length) : items;
+    const bodyHtml = `<div class="category-body-row">${first || `<div class="group-grid" style="--cols:${cols}"></div>`}</div>${blocksHtml(rest)}`;
+    return renderSectionShell(sec, selected, isCollapsed, toggleBtn, bodyHtml);
+  }
+  // 画像エリアの横(回り込み)は、先頭から「横幅いっぱいの項目」の手前まで。縦幅(段数、sec.imageArea.rows)を決めていれば、
+  // その段数まで(どちらか早い方)。残りは、画像の下にカテゴリーの幅いっぱいで並べる(2026-12-15、利用者の指摘・指示)
+  const split = splitItemsBesideImage(items, cols, imageAreaRowsOf(sec));
+  const sideHtml = blocksHtml(split.beside) || `<div class="group-grid" style="--cols:${cols}"></div>`;
+  const bodyHtml = `<div class="category-body-row${imageAreaSideOf(sec) === 'right' ? ' image-right' : ''}">${imageAreaHtml}<div class="category-body-side">${sideHtml}</div></div>${blocksHtml(split.below)}`;
+  return renderSectionShell(sec, selected, isCollapsed, toggleBtn, bodyHtml);
+}
+// 並び(items: {kind, obj})を、描画の単位に分ける: 横幅いっぱいの表形式は1つで1単位({set})、それ以外の続き(項目・横幅を決めた表形式)は
+// 1つのグリッド({items})
+function sectionBlocksOf(items){
   const blocks = [];
-  sectionItemsInOrder(sec).forEach(it => {
+  for(const it of items){
     const last = blocks[blocks.length - 1];
-    if(it.kind === 'set') blocks.push({ set: it.obj });
-    else if(last && last.fields) last.fields.push(it.obj);
-    else blocks.push({ fields: [it.obj] });
-  });
-  const fieldsHtml = list => list.map(f => renderFieldFrame(f, null, cols)).join('');
-  const firstFields = blocks.length && blocks[0].fields ? fieldsHtml(blocks[0].fields) : '';
-  const restHtml = (firstFields ? blocks.slice(1) : blocks)
-    .map(b => b.set ? renderSetFrame(b.set) : `<div class="group-grid" style="--cols:${cols}">${fieldsHtml(b.fields)}</div>`)
-    .join('');
+    if(it.kind === 'set' && !setSpanOf(it.obj)) blocks.push({ set: it.obj });
+    else if(last && last.items) last.items.push(it);
+    else blocks.push({ items: [it] });
+  }
+  return blocks;
+}
+// 表形式の横幅(列数。2026-12-15)。決めていなければ0(横幅いっぱい。これまでどおり)
+function setSpanOf(st){
+  const n = parseInt(st && st.span);
+  return Number.isFinite(n) && n >= 1 ? n : 0;
+}
+// 画像エリアの位置(2026-12-15): 'left'(既定)か'right'
+function imageAreaSideOf(sec){
+  return sec && sec.imageArea && sec.imageArea.side === 'right' ? 'right' : 'left';
+}
+// カテゴリーの枠(見出し・追加ボタン・本体)。本体の中身(画像エリアと項目・表形式の並び)は、呼ぶ側が作る
+function renderSectionShell(sec, selected, isCollapsed, toggleBtn, bodyHtml){
   const addFieldBtn = state.mode === 'edit' ? `<button class="add-frame-btn small" onclick="event.stopPropagation();addFieldToSection('${sec.id}')">+ 項目を追加</button>` : '';
   const addImageAreaBtn = (state.mode === 'edit' && !sec.imageArea) ? `<button class="add-frame-btn small" onclick="event.stopPropagation();addCategoryImageArea('${sec.id}')">+ 画像エリアを追加</button>` : '';
   const addDividerBtn = state.mode === 'edit' ? `<button class="add-frame-btn small" onclick="event.stopPropagation();addDividerToSection(${jsArg(sec.id)})">+ 区切り線を追加</button>` : '';
   const addTextBtn = state.mode === 'edit' ? `<button class="add-frame-btn small" onclick="event.stopPropagation();addTextToSection(${jsArg(sec.id)})">+ テキストを追加</button>` : '';
   const addSetBtn = state.mode === 'edit' ? `<button class="add-frame-btn small" onclick="event.stopPropagation();addSetDef('${sec.id}')">+ 表形式を追加</button>` : '';
-  // 追加ボタンは、カテゴリー名の右側(見出しの行)に置く(2026-11-21、利用者の依頼)。末尾に置くと、編集画面と
-  // 確認画面で、その行の分だけカテゴリーの高さが違い、切り替えた時に見ていた項目を見失うため。見出しの行は、
-  // ボタンを小さくして、確認画面の見出しと同じ高さに収める(.section-head)。編集画面だけ、見出しを包む。
   const titleHtml = `<h2 class="section-title">${toggleBtn}${esc(sec.label)}${sec.collapsible ? ' <span class="muted small">(折りたたみ可)</span>' : ''}${ccfoliaSectionBadgeHtml(sec)}</h2>`;
   const headHtml = state.mode === 'edit'
     ? `<div class="section-head">${titleHtml}<div class="add-frame-row">${addFieldBtn}${addSetBtn}${addDividerBtn}${addTextBtn}${addImageAreaBtn}</div></div>`
@@ -4014,13 +4067,69 @@ function renderSectionFrame(sec){
   return `<section class="frame-section ${selected ? 'is-selected' : ''}" ${frameAttrs('section', sec.id)}>
     ${headHtml}
     <div class="section-body" ${isCollapsed ? 'style="display:none"' : ''}>
-      <div class="category-body-row">
-        ${imageAreaHtml}
-        <div class="group-grid" style="--cols:${cols}">${firstFields}</div>
-      </div>
-      ${restHtml}
+      ${bodyHtml}
     </div>
   </section>`;
+}
+// 画像エリアの縦幅(回り込みが有効な段数、1〜99)。決めていなければ0(横幅いっぱいの項目が来るまで)
+const IMAGE_AREA_MAX_ROWS = 99;
+function imageAreaRowsOf(sec){
+  const n = sec && sec.imageArea ? parseInt(sec.imageArea.rows) : NaN;
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, IMAGE_AREA_MAX_ROWS) : 0;
+}
+// その項目が、カテゴリーのグリッドで占める列数(renderFieldFrame・renderTextFrameと同じ決め方)。画面に出ないもの(確認画面の空のテキスト)は0
+function sectionItemColumns(f, cols){
+  if(f.kind === 'divider') return cols;
+  if(Array.isArray(f.fields)) return setSpanOf(f) ? Math.min(setSpanOf(f), cols) : cols; // 表形式
+  if(f.kind === 'text'){
+    const text = typeof f.text === 'string' ? f.text.slice(0, TEXT_BLOCK_MAX) : '';
+    if(state.mode !== 'edit' && text.trim() === '') return 0;
+    const sp = parseInt(f.span);
+    return Number.isFinite(sp) && sp >= 1 ? Math.min(sp, cols) : cols;
+  }
+  return isFullRowSpan(f) ? cols : Math.max(1, Math.min(parseInt(f.span) || 1, cols));
+}
+// 横幅いっぱいの項目か(回り込みを終わらせる): 区切り線、横幅を決めていないテキスト・表形式、横幅を空欄(いっぱい)にした項目。画面に出ないものは除く
+function isFullWidthSectionItem(it){
+  const o = it.obj;
+  if(it.kind === 'set') return !setSpanOf(o);
+  if(o.kind === 'divider') return true;
+  if(o.kind === 'text'){
+    const text = typeof o.text === 'string' ? o.text : '';
+    if(state.mode !== 'edit' && text.trim() === '') return false;
+    const sp = parseInt(o.span);
+    return !(Number.isFinite(sp) && sp >= 1);
+  }
+  return isFullRowSpan(o);
+}
+// 並び(items)を、画像の横(回り込み)と、画像の下に分ける。回り込みは、先頭から、最初の横幅いっぱいの項目の手前まで。
+// rows(段数)を決めていれば、その段数まで(どちらか早い方)。段は、グリッドの自動配置と同じく、入りきらない項目から次の段にする
+function splitItemsBesideImage(items, cols, rows){
+  let row = 0, used = 0, i = 0;
+  for(; i < items.length; i++){
+    const it = items[i];
+    if(isFullWidthSectionItem(it)) break;
+    const w = it.kind === 'set' ? Math.min(setSpanOf(it.obj), cols) : sectionItemColumns(it.obj, cols);
+    if(w > 0 && used > 0 && used + w > cols){ row++; used = 0; }
+    if(rows && row >= rows) break;
+    used += w;
+    if(used >= cols){ row++; used = 0; }
+  }
+  return { beside: items.slice(0, i), below: items.slice(i) };
+}
+// 画像エリアの位置(左・右)
+function updateImageAreaSide(sectionId, side){
+  const s = findFrame('section', sectionId); if(!s || !s.imageArea) return;
+  if(side === 'right') s.imageArea.side = 'right'; else delete s.imageArea.side;
+  render();
+}
+// 表形式の横幅(空欄なら横幅いっぱい)
+function setSetSpan(id, value){
+  const st = findFrame('set', id); if(!st) return;
+  const sec = topItemSection('set', id);
+  const n = parseInt(value);
+  if(Number.isFinite(n) && n >= 1) st.span = Math.min(n, clampSectionColumns(sec ? sec.columns : MAX_SECTION_COLUMNS)); else delete st.span;
+  render();
 }
 // カテゴリーに1つだけ持てる「画像エリア」。通常のインプットと違い、
 // 列グリッドのセルを奪い合わず、カテゴリーの左側に縦1列で専有表示する
@@ -4068,6 +4177,13 @@ function renderCategoryImageArea(sec){
   const changeBtn = `<button type="button" onclick="document.getElementById('${inputId}').click()">${val ? '画像を変更' : '画像を選択'}</button>`;
   const clearBtn = val ? `<button type="button" onclick="clearFieldImage(${jsArg(id)},'')">削除</button>` : '';
   return `<div class="category-image-area"${areaStyle}>${preview}${fileInput}<div class="field-image-actions">${changeBtn}${clearBtn}</div></div>`;
+}
+// 画像エリアの縦幅(回り込みが有効な段数、2026-12-15)。空欄・0以下なら、決めない(横幅いっぱいの項目まで)
+function updateImageAreaRows(sectionId, value){
+  const s = findFrame('section', sectionId); if(!s || !s.imageArea) return;
+  const n = parseInt(value);
+  if(Number.isFinite(n) && n >= 1) s.imageArea.rows = Math.min(n, IMAGE_AREA_MAX_ROWS); else delete s.imageArea.rows;
+  render();
 }
 function addCategoryImageArea(sectionId){
   const s = findFrame('section', sectionId); if(!s || s.imageArea) return;
@@ -4305,6 +4421,140 @@ function listOptionsOf(f, rowScope){
 // randomButton:trueを付けたもの。設定パネルの「データの種類」では、「リストから選ぶ」とは
 // 別の選択肢として出す(fieldTypeKeyOf)。値の形・計算・チャットパレット・パーティー
 // ビューでの扱いは、リスト型と全く同じ。
+/* 「選ぶ」の、保存する値と表示文字の対応(2026-12-15、利用者の指摘)。データリストから選ぶ項目で「表示文字と別の値を保存する」時、
+ * 自由入力の欄(<input list>)は、<select>と違って欄の中身がそのまま見えるので、値のほう(コード等)が表示されていた。
+ * 欄には表示文字を出し、確定した時に、表示文字から値へ戻して保存する(候補に無い文字は、そのまま保存する)。
+ * 今の候補(絞り込みの結果)を先に見て、無ければデータリストの全部の行から探す(自由入力では、絞り込みから外れた値も残るため)。
+ * 表示文字が同じで値が違う行は、文字からは見分けられないので、今の値の行、それが無ければ先頭の行とみなす。 */
+function listChoicePool(f, rowScope){
+  const cur = listOptionsOf(f, rowScope);
+  return (isListFilterField(f) && f.optionValue) ? cur.concat(listFilterDefaultChoices(f)) : cur;
+}
+function listLabelIn(pool, val){
+  if(val === undefined || val === null || val === '') return '';
+  const opt = pool.find(o => String(o.value) === String(val));
+  return String(opt && opt.label !== undefined && opt.label !== null && opt.label !== '' ? opt.label : val);
+}
+function listValueIn(pool, text, curValue){
+  const t = String(text ?? '');
+  const hits = pool.filter(o => o.value !== undefined && o.value !== null && o.value !== '' && String(o.label ?? '') === t.trim());
+  if(!t.trim() || !hits.length) return t;
+  return String((hits.find(o => String(o.value) === String(curValue)) || hits[0]).value);
+}
+function listDisplayText(f, val, rowScope){ return listLabelIn(listChoicePool(f, rowScope), val); }
+/* 自由入力の欄の候補の一覧(2026-12-15、利用者の指摘「候補が出なくなった」)。以前はブラウザの<datalist>に任せていたが、欄に文字
+ * (初期値など)が入っていると、それを含む候補だけに絞られて何も出ない、出し方がブラウザごとに違う、という弱点があったので、自前の一覧にした。
+ * - 欄を押す・↓キー・文字を打つと、欄の文字を含む候補を出す。空欄と、含む候補が1つも無い時は、全部の候補(利用者の指定)。
+ *   押した時・↓キーの時に、欄の文字が候補とちょうど同じ(選び終えている)なら、選び直せるように全部(今の値には印)
+ * - ↑↓で選んでEnter、またはクリックで決める。Escで閉じる。日本語入力の変換中のキーは見ない
+ * - 一覧は<body>に1つだけ作る(#appの中だと再描画で消え、表の枠にも切り取られるため)。候補は欄のdata-comboに持つ
+ * - Tabで欄に移っただけでは出さない。編集画面のシートの欄は、押すと項目を選ぶ操作になるので、押しても出さない(打てば出る) */
+function comboAttrs(choices){
+  const labels = choices.map(o => String(o.label !== undefined && o.label !== null && o.label !== '' ? o.label : (o.value ?? '')));
+  return `data-combo="${escAttr(JSON.stringify([...new Set(labels)].filter(Boolean)))}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"`;
+}
+const combo = { input: null, pop: null, items: [], active: -1 };
+function comboLabels(input){
+  try{ const a = JSON.parse(input.dataset.combo); return Array.isArray(a) ? a.map(String) : []; }catch(e){ return []; }
+}
+function comboKey(t){ return String(t).normalize('NFKC').toLowerCase().trim(); }
+function closeCombo(){
+  if(combo.input) { combo.input.setAttribute('aria-expanded', 'false'); combo.input.removeAttribute('aria-activedescendant'); }
+  if(combo.pop) combo.pop.remove();
+  combo.input = null; combo.pop = null; combo.items = []; combo.active = -1;
+}
+function openCombo(input, filtering){
+  const key = comboKey(input.value);
+  const all = comboLabels(input);
+  const picked = !filtering && all.some(l => comboKey(l) === key);   // 選び終えた欄を押した時は、選び直せるように全部
+  const hits = (!key || picked) ? all : all.filter(l => comboKey(l).includes(key));
+  const items = hits.length ? hits : all;
+  closeCombo();
+  if(!items.length || input.disabled || input.readOnly) return;
+  const pop = document.createElement('div');
+  pop.className = 'combo-pop'; pop.id = 'combo-pop'; pop.setAttribute('role', 'listbox');
+  items.forEach((l, i) => {
+    const d = document.createElement('div');
+    d.className = 'combo-item' + (l === input.value ? ' is-current' : '');
+    d.id = 'combo-item-' + i; d.setAttribute('role', 'option'); d.dataset.i = i; d.textContent = l;
+    pop.appendChild(d);
+  });
+  // 一覧は<body>の直下なので、欄の所で効いている配色を写す
+  const cs = getComputedStyle(input);
+  for(const v of ['--surface-2', '--text', '--accent', '--line']) pop.style.setProperty(v, cs.getPropertyValue(v));
+  pop.addEventListener('mousedown', e => e.preventDefault());   // 欄からフォーカスを外さない
+  pop.addEventListener('click', e => { const d = e.target.closest('.combo-item'); if(d) chooseCombo(Number(d.dataset.i)); });
+  document.body.appendChild(pop);
+  combo.input = input; combo.pop = pop; combo.items = items; combo.active = -1;
+  input.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-controls', 'combo-pop');
+  placeCombo();
+  const cur = pop.querySelector('.is-current');
+  if(cur) pop.scrollTop = cur.offsetTop - pop.clientHeight / 2;
+}
+function placeCombo(){
+  if(!combo.pop || !combo.input.isConnected) return;
+  const r = combo.input.getBoundingClientRect();
+  const below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+  const up = below < Math.min(160, combo.pop.scrollHeight) && above > below;
+  combo.pop.style.maxHeight = Math.max(80, Math.min(260, up ? above : below)) + 'px';
+  combo.pop.style.minWidth = r.width + 'px';
+  combo.pop.style.left = Math.max(4, Math.min(r.left, window.innerWidth - combo.pop.offsetWidth - 4)) + 'px';
+  combo.pop.style.top = (up ? r.top - combo.pop.offsetHeight - 2 : r.bottom + 2) + 'px';
+}
+function moveCombo(step){
+  const n = combo.items.length;
+  combo.active = combo.active < 0 ? (step > 0 ? 0 : n - 1) : (combo.active + step + n) % n;
+  [...combo.pop.children].forEach((d, i) => d.classList.toggle('is-active', i === combo.active));
+  const d = combo.pop.children[combo.active];
+  d.scrollIntoView({ block: 'nearest' });
+  combo.input.setAttribute('aria-activedescendant', d.id);
+}
+function chooseCombo(i){
+  const input = combo.input, label = combo.items[i];
+  closeCombo();
+  if(!input || !input.isConnected || label === undefined) return;
+  input.value = label;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function comboTarget(e){ return e.target && e.target.matches && e.target.matches('input[data-combo]') ? e.target : null; }
+document.addEventListener('click', e => {
+  const t = comboTarget(e);
+  if(!t || (t.dataset.fieldId && state.mode === 'edit')) return;
+  if(combo.input !== t) openCombo(t, false);
+});
+document.addEventListener('input', e => { const t = comboTarget(e); if(t) openCombo(t, true); });
+document.addEventListener('keydown', e => {
+  const t = comboTarget(e);
+  if(!t || e.isComposing || e.keyCode === 229) return;
+  const open = combo.input === t;
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(!open) openCombo(t, false);
+    if(combo.input === t) moveCombo(e.key === 'ArrowDown' ? 1 : -1);
+  } else if(open && e.key === 'Enter'){
+    if(combo.active >= 0){ e.preventDefault(); chooseCombo(combo.active); } else closeCombo();
+  } else if(open && e.key === 'Escape'){ e.preventDefault(); closeCombo(); }
+});
+document.addEventListener('pointerdown', e => {
+  if(combo.pop && !combo.pop.contains(e.target) && e.target !== combo.input) closeCombo();
+}, true);
+// 前の欄の確定で遅れて再描画されると、開いている欄が別の要素に替わる。フォーカスが戻った新しい欄に付け替える
+document.addEventListener('focusin', e => {
+  const t = comboTarget(e);
+  if(combo.pop && t && t !== combo.input && !combo.input.isConnected){ combo.input = t; t.setAttribute('aria-expanded', 'true'); placeCombo(); }
+});
+document.addEventListener('focusout', () => { setTimeout(() => { if(combo.pop && document.activeElement !== combo.input) closeCombo(); }, 0); });
+window.addEventListener('scroll', e => { if(combo.pop && e.target !== combo.pop) placeCombo(); }, true);
+window.addEventListener('resize', placeCombo);
+// 自由入力の欄の確定(setIdがあれば、表形式の行の中)
+function updateCustomListValue(fieldId, text, setId, rowIndex){
+  const f = findFrame('field', fieldId); if(!f) return;
+  const row = setId ? (state.character.sets[setId] || [])[rowIndex] : null;
+  const rowScope = row ? { setId, rowIndex, row } : null;
+  const v = listValueIn(listChoicePool(f, rowScope), text, getInputValue(fieldId, rowScope));
+  if(setId) updateSetRowValue(setId, rowIndex, fieldId, v);
+  else updateValue(fieldId, v);
+}
 function isRandomListField(f){ return !!(f && !isDecorKind(f) && f.type === 'list' && f.randomButton); }
 function hasRandomListFields(){
   return state.template.sections.some(s => s.fields.some(isRandomListField) || s.sets.some(st => st.fields.some(isRandomListField)));
@@ -4439,7 +4689,7 @@ function rowDefaultAt(f, idx){
   }
   if(f.type === 'boolean') return checkboxCountOf(f) > 1 ? checkboxDefaultStates(f, v) : (typeof v === 'boolean' ? v : undefined);
   if(isListFilterField(f)) return ((typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v))) ? v : undefined;
-  if(f.type === 'list') return (typeof v === 'string' && (f.options || []).includes(v)) ? v : undefined;
+  if(f.type === 'list' && !f.allowCustomInput) return (typeof v === 'string' && (f.options || []).includes(v)) ? v : undefined;
   return (typeof v === 'string' && v !== '') ? v.slice(0, ROW_DEFAULT_MAX) : undefined;
 }
 // その項目の初期値。st(表形式)が行の数を固定していて、その行に行ごとの初期値があれば、そちら
@@ -4465,6 +4715,51 @@ function listFilterDefaultChoices(f){
     out.push({ value: String(v), label: String(r[f.optionLabel] ?? v) });
   }
   return out;
+}
+// 初期値の候補(選択肢を直接入力・データリストから選ぶの両方)
+function listDefaultPool(f){
+  return isListFilterField(f) ? listFilterDefaultChoices(f) : (f.options || []).map(o => ({ value: o, label: o }));
+}
+// 自由入力を許可した「選ぶ」の初期値(2026-12-15、利用者の指摘「初期値を任意に入力することができません」)。候補からも選べて、
+// 候補に無い文字も書ける欄。表示文字と別の値を保存する時は、表示文字を出し、値に戻して保存する(シートの入力欄と同じ)
+function customListDefaultInputHtml(f, cur, onchange, attrs){
+  const pool = listDefaultPool(f);
+  return `<input type="text" ${comboAttrs(pool)} value="${escAttr(listLabelIn(pool, cur))}" onchange="${onchange}" ${attrs || ''}>`;
+}
+function setCustomListDefault(id, text){
+  const f = findFrame('field', id); if(!f) return;
+  applyPatch('field', id, { defaultValue: listValueIn(listDefaultPool(f), text, f.defaultValue) || undefined });
+}
+// 自由入力の許可を切り替える。許可をやめる時は、候補に無い初期値(行ごとの初期値も)を消す(選択欄に出ないまま、シートに入り続けるため)
+function setAllowCustomInput(id, on){
+  const f = findFrame('field', id); if(!f) return;
+  const patch = { allowCustomInput: !!on };
+  if(!on){
+    const ok = v => listDefaultPool(f).some(o => String(o.value) === String(v));
+    if(f.defaultValue !== undefined && !ok(f.defaultValue)) patch.defaultValue = undefined;
+    const st = isFieldInsideSet(id);
+    if(Array.isArray(f.rowDefaults)) f.rowDefaults.forEach((v, i) => {
+      if(v !== null && v !== undefined && !ok(v)){ if(st && st.fixedRows) setFieldRowDefault(id, i, ''); else f.rowDefaults[i] = null; }
+    });
+  }
+  applyPatch('field', id, patch);
+}
+// 「保存する値の列」を変える(fn)前後で、初期値が同じ行を指すように、表示文字を手がかりに値を付け替える
+function keepListDefaultsByLabel(f, fn){
+  const before = listDefaultPool(f);
+  const label = v => listLabelIn(before, v);
+  const defLabel = label(f.defaultValue);
+  const rowLabels = Array.isArray(f.rowDefaults) ? f.rowDefaults.map(v => (v === null || v === undefined) ? null : label(v)) : null;
+  const oldDefault = f.defaultValue;
+  fn();
+  const after = listDefaultPool(f);
+  if(rowLabels){
+    const st = isFieldInsideSet(f.id);
+    const olds = rowLabels.map((_, i) => rowDefaultAt(f, i));
+    f.rowDefaults = rowLabels.map(l => l === null ? null : listValueIn(after, l));
+    if(st && st.fixedRows) olds.forEach((o, i) => { if(o !== undefined) followRowDefaultInPreview(f, st, i, o); });
+  }
+  if(defLabel){ f.defaultValue = listValueIn(after, defLabel); followDefaultInPreview(f, oldDefault); }
 }
 // 選択欄の<option>(初期値用)。今の値が候補に無い時は、その旨を添えて残す(黙って別の値に見えないように)
 function defaultChoiceOptionsHtml(choices, cur){
@@ -4511,6 +4806,7 @@ function setFieldRowDefault(id, idx, raw){
   if(f.type === 'number'){ if(t.trim() !== '' && Number.isFinite(Number(t))) v = Number(t); }
   else if(f.type === 'boolean' && checkboxCountOf(f) > 1){ v = Array.isArray(raw) ? checkboxDefaultStates(f, raw) : null; }
   else if(f.type === 'boolean'){ if(t === 'on') v = true; else if(t === 'off') v = false; }
+  else if(f.type === 'list' && f.allowCustomInput){ if(t) v = listValueIn(listDefaultPool(f), t, rowDefaultAt(f, idx)).slice(0, ROW_DEFAULT_MAX); }
   else if(isListFilterField(f)){ if(t) v = t; }
   else if(f.type === 'list'){ if(t && (f.options || []).includes(t)) v = t; }
   else if(t !== '') v = t.slice(0, ROW_DEFAULT_MAX);
@@ -4545,6 +4841,8 @@ function rowDefaultEditorHtml(f){
       input = `<span class="row-default-checks">${Array.from({ length: checkboxCountOf(f) }, (_, k) =>
         `<label class="checkbox-visual"><input type="checkbox" ${states[k] ? 'checked' : ''} onchange="setFieldRowCheckboxDefault(${jsArg(f.id)},${i},${k},this.checked)" aria-label="${escAttr(label + 'の' + (k + 1) + '個目')}"><span class="checkbox-box"></span></label>`).join('')}${
         cur !== undefined ? `<button type="button" class="add-frame-btn small" onclick="setFieldRowDefault(${jsArg(f.id)},${i},'')">上の設定に戻す</button>` : '<span class="muted small">（上の設定）</span>'}</span>`;
+    } else if(f.type === 'list' && f.allowCustomInput){
+      input = customListDefaultInputHtml(f, cur, `setFieldRowDefault(${jsArg(f.id)},${i},this.value)`, `placeholder="${escAttr(colDefaultText)}" ${aria}`);
     } else if(lfChoices){
       input = `<select onchange="setFieldRowDefault(${jsArg(f.id)},${i},this.value)" ${aria}><option value="">（列の初期値：${esc(colDefaultText)}）</option>${defaultChoiceOptionsHtml(lfChoices, cur)}</select>`;
     } else if(f.type === 'boolean' || f.type === 'list'){
@@ -4655,10 +4953,9 @@ function renderFieldInputCore(f, rowScope){
       return `<div class="field-value ref-value">${esc(String(options.length ? (options[0].label ?? '') : ''))}</div>`;
     }
     if(f.allowCustomInput){
-      const listId = 'dl-opts-' + f.id + (rowScope ? '-' + rowScope.rowIndex : '');
-      const datalistOptions = options.map(o => `<option value="${escAttr(o.value)}">${esc(o.label)}</option>`).join('');
       const ph = f.placeholder ? ` placeholder="${escAttr(f.placeholder)}"` : '';
-      return `<input type="text" list="${listId}" value="${escAttr(val ?? '')}"${ph} ${domAttrs} ${change}><datalist id="${listId}">${datalistOptions}</datalist>`;
+      const onchange = `onchange="updateCustomListValue(${jsArg(f.id)},this.value${rowScope ? `,${jsArg(rowScope.setId)},${rowScope.rowIndex}` : ''})"`;
+      return `<input type="text" ${comboAttrs(options)} value="${escAttr(listDisplayText(f, val, rowScope))}"${ph} ${domAttrs} ${onchange}>`;
     }
     const opts = [`<option value="">(未選択)</option>`]
       .concat(options.map(o => `<option value="${escAttr(o.value)}" ${String(val) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`))
@@ -4722,7 +5019,9 @@ function renderReadOnlyFieldValue(f, rowScope){
   if(f.type === 'multiline'){
     return `<div class="field-value ref-value" style="white-space:pre-wrap;">${esc(String(val ?? ''))}</div>`;
   }
-  return `<div class="field-value ref-value">${esc(String(val ?? ''))}</div>`;
+  // 選ぶ: 保存する値ではなく、表示文字を出す(2026-12-15)
+  const text = f.type === 'list' ? listDisplayText(f, val, rowScope) : String(val ?? '');
+  return `<div class="field-value ref-value">${esc(text)}</div>`;
 }
 /* ---------- 表形式: 行数の固定と、行の見出し(2026-10-29、利用者の依頼) ----------
  * 表形式(旧インプットセット)に、設定パネルのラジオボタン「行の追加が可能」(既定)/「行の数を固定」の2択(fixedRows)を足した。
@@ -4890,7 +5189,7 @@ function setBreakChipsHtml(set){
   return chips.length ? `<div class="set-schema-breaks">${chips.join('')}</div>` : '';
 }
 
-function renderSetFrame(set){
+function renderSetFrame(set, containerCols){
   const selected = state.selection && state.selection.kind === 'set' && state.selection.id === set.id;
   let body;
   let addRowBtn = '';
@@ -4965,7 +5264,10 @@ function renderSetFrame(set){
   const dragTargetAttrs = state.mode === 'edit'
     ? ` ondragover="handleSetDragOver(event,${jsArg(set.id)})" ondrop="handleSetDrop(event,${jsArg(set.id)})"`
     : '';
-  return `<div class="frame-set ${selected ? 'is-selected' : ''}" ${frameAttrs('set', set.id)}${dragTargetAttrs}>
+  // 横幅を決めた表形式は、カテゴリーのグリッドの中で、その列数ぶんを占める(2026-12-15)
+  const spanN = setSpanOf(set) ? Math.min(setSpanOf(set), containerCols || setSpanOf(set)) : 0;
+  const spanAttr = spanN ? ` style="grid-column:span ${spanN}"` : '';
+  return `<div class="frame-set ${spanN ? 'frame-set-span' : ''} ${selected ? 'is-selected' : ''}" ${frameAttrs('set', set.id)}${dragTargetAttrs}${spanAttr}>
     <div class="set-header">
       <h3 class="set-title">${dragHandle}${esc(set.label)}</h3>
       <div class="set-header-actions">${ccfoliaSetupActive() ? (set.fixedRows
@@ -5722,8 +6024,7 @@ function rollAllRandomFields(){
   state.randomResult = targets.map(t => {
     if(!rolled.has(t)) return { label: t.f.label, where: t.where, text: '', skipped: true };
     const value = getInputValue(t.f.id, t.rowScope);
-    const opt = listOptionsOf(t.f, t.rowScope).find(o => String(o.value) === String(value));
-    return { label: t.f.label, where: t.where, text: String(opt ? opt.label : (value ?? '')), skipped: false };
+    return { label: t.f.label, where: t.where, text: listDisplayText(t.f, value, t.rowScope), skipped: false };
   });
   render();
 }
@@ -7322,7 +7623,7 @@ function topDropPlan(ev, targetKind, targetId){
   // 項目は左右にも並ぶため、対象の左半分なら手前(左端)、右半分なら後ろ(右端)に線を出す。
   // 区切り線・表形式は横いっぱいの行なので、上半分なら手前、下半分なら後ろ(縦方向)で判定する
   // (全列にまたがるテキスト(.frame-text-full)も、区切り線と同じく横いっぱいの行なので、縦方向。横幅を決めたテキストは、項目と同じ横方向)
-  const axis = (targetKind === 'field' && !el.classList.contains('frame-divider') && !el.classList.contains('frame-text-full')) ? 'x' : 'y';
+  const axis = ((targetKind === 'field' && !el.classList.contains('frame-divider') && !el.classList.contains('frame-text-full')) || el.classList.contains('frame-set-span')) ? 'x' : 'y';
   const pos = dndPos(ev, el.getBoundingClientRect(), axis);
   return { sec, el, pos, next: reorderedTopIds(sec, src.id, targetId, pos) };
 }
@@ -7502,6 +7803,13 @@ function checkboxToggleHtml(checked, changeAttrs, labelHtml){
 function radioToggleHtml(name, checked, changeAttrs, labelHtml){
   return `<label class="radio"><span class="radio-visual"><input type="radio" name="${escAttr(name)}" ${checked ? 'checked' : ''} ${changeAttrs}><span class="radio-dot"></span></span> ${labelHtml}</label>`;
 }
+// 表形式の横幅の欄(2026-12-15)。項目の「横幅(空欄の場合は横幅いっぱい)」と同じ書き方。初期値は空欄(横幅いっぱい。これまでどおり)
+function setSpanInputHtml(st){
+  const sec = topItemSection('set', st.id);
+  const max = clampSectionColumns(sec ? sec.columns : MAX_SECTION_COLUMNS);
+  const n = setSpanOf(st);
+  return `<label><span>横幅（空欄の場合は横幅いっぱい）</span><input type="number" min="1" max="${max}" value="${n ? Math.min(n, max) : ''}" onchange="setSetSpan(${jsArg(st.id)},this.value)"></label>`;
+}
 function renderPanelBody(kind, f){
   const labelInput = `<label><span>名称</span><input type="text" data-panel-name value="${escAttr(f.label)}" onchange="applyPatch('${kind}','${f.id}',{label:this.value})"></label>`;
   if(kind === 'section'){
@@ -7509,7 +7817,10 @@ function renderPanelBody(kind, f){
     // 幅が半分未満に押し込まれてしまうため(50なら画像エリアと入力欄が
     // ちょうど五分五分になる)。
     const imageAreaWidthInput = f.imageArea
-      ? `<label><span>画像エリアの幅(1〜50、カテゴリー幅に対する割合)</span><input type="number" min="1" max="50" value="${numAttr(f.imageArea.width, 20) || 20}" onchange="updateImageAreaWidth('${f.id}',this.value)"></label>`
+      ? `<label><span>画像エリアの位置</span><select onchange="updateImageAreaSide('${f.id}',this.value)"><option value="left" ${imageAreaSideOf(f) === 'left' ? 'selected' : ''}>左</option><option value="right" ${imageAreaSideOf(f) === 'right' ? 'selected' : ''}>右</option></select></label>`
+        + `<label><span>画像エリアの幅(1〜50%)</span><input type="number" min="1" max="50" value="${numAttr(f.imageArea.width, 20) || 20}" onchange="updateImageAreaWidth('${f.id}',this.value)"></label>`
+        + `<label><span>画像エリアの縦幅（回り込みが有効な段数）</span><input type="number" min="1" max="${IMAGE_AREA_MAX_ROWS}" placeholder="空欄なら、横幅いっぱいの項目まで" value="${imageAreaRowsOf(f) || ''}" onchange="updateImageAreaRows('${f.id}',this.value)"></label>`
+        + `<p class="muted small">画像の横には、上から数えてこの段数まで並びます（空欄なら制限なし）。横幅いっぱいの項目・表形式・区切り線が来たら、そこから下は画像の下に、カテゴリーの幅いっぱいで並びます。</p>`
       : '';
     return labelInput
       + `<label><span>一行に並べる列数</span><input type="number" min="1" max="${MAX_SECTION_COLUMNS}" value="${clampSectionColumns(f.columns)}" onchange="applyPatch('section','${f.id}',{columns:clampSectionColumns(this.value, 1)})"></label>`
@@ -7533,7 +7844,7 @@ function renderPanelBody(kind, f){
       // 行の数を固定した表形式: 行数だけをここで決める。各行の見出し(空欄の行は、見出しなし。1つも無ければ、見出しの列を作らない)は、
       // 中央の表の左端の入力欄に書き込む(renderSetFixedEditTable())
       const n = fixedRowCountOf(f);
-      return labelInput + rowsMode
+      return labelInput + setSpanInputHtml(f) + rowsMode
         + `<label><span>行数（1〜${MAX_INITIAL_SET_ROWS}）</span><input type="number" min="1" max="${MAX_INITIAL_SET_ROWS}" step="1" value="${n}" onchange="setSetInitialRows('${f.id}',this.value)"></label>`
         + `<p class="muted small">行数は変わらず、利用者は行を追加・削除・並べ替えできません。各行の見出しは、中央の表の左端の入力欄に書き込みます（空欄の行は見出しなし）。</p>`
         + checkboxToggleHtml(!!f.hideRowLabels, `onchange="setSetHideRowLabels(${jsArg(f.id)},this.checked)"`, '見出しをシートに表示しない')
@@ -7541,7 +7852,7 @@ function renderPanelBody(kind, f){
           ? '見出しは内部に持ったまま、シートには表示しません。「行の見出しと同名」やココフォリアに送るラベルには、これまでどおり使われます。見出しは、このテンプレート編集画面の表の左端でだけ書き込めます。'
           : '見出しは表の左端に表示されます。'}</p>`;
     }
-    return labelInput + rowsMode
+    return labelInput + setSpanInputHtml(f) + rowsMode
       + `<label><span>初期の行数（0〜${MAX_INITIAL_SET_ROWS}）</span><input type="number" min="0" max="${MAX_INITIAL_SET_ROWS}" step="1" value="${initialRowsOf(f)}" onchange="setSetInitialRows('${f.id}',this.value)"></label>`
       + `<p class="muted small">利用者が、行を追加・削除・並べ替えできます。表示画面上でも、各項目をクリックすると編集できます。</p>`;
   }
@@ -7646,7 +7957,7 @@ function updateChatTemplate(id, value){
 }
 // 選ぶ: 「選択肢に無い値の自由入力を許可する」と、許可した時の入力例
 function listCustomInputEditorHtml(f){
-  let html = checkboxToggleHtml(f.allowCustomInput, `onchange="applyPatch('field','${f.id}',{allowCustomInput:this.checked})"`, '選択肢に無い値の自由入力を許可する');
+  let html = checkboxToggleHtml(f.allowCustomInput, `onchange="setAllowCustomInput('${f.id}',this.checked)"`, '選択肢に無い値の自由入力を許可する');
   if(f.allowCustomInput){
     html += `<label><span>空欄の時に表示する入力例（任意）</span><input type="text" value="${escAttr(f.placeholder ?? '')}" onchange="applyPatch('field','${f.id}',{placeholder:this.value})"></label>`;
   }
@@ -7714,13 +8025,17 @@ function renderFieldTypeEditor(f){
       const defOpts = [`<option value="">(未選択)</option>`]
         .concat((f.options || []).map(o => `<option value="${escAttr(o)}" ${f.defaultValue === o ? 'selected' : ''}>${esc(o)}</option>`))
         .join('');
-      html += `<label><span>初期値</span><select onchange="applyPatch('field','${f.id}',{defaultValue:this.value || undefined})">${defOpts}</select></label>`;
+      html += f.allowCustomInput
+        ? `<label><span>初期値</span>${customListDefaultInputHtml(f, f.defaultValue, `setCustomListDefault(${jsArg(f.id)},this.value)`)}</label>`
+        : `<label><span>初期値</span><select onchange="applyPatch('field','${f.id}',{defaultValue:this.value || undefined})">${defOpts}</select></label>`;
     } else {
       html += renderListFilterEditor(f);
       html += listCustomInputEditorHtml(f);
       // 初期値(2026-12-15): データリストの値から選ぶ。候補が絞り込まれて、その中に無い時は、未選択になる
       const choices = listFilterDefaultChoices(f);
-      if(choices.length || f.defaultValue !== undefined){
+      if(f.allowCustomInput){
+        html += `<label><span>初期値</span>${customListDefaultInputHtml(f, f.defaultValue, `setCustomListDefault(${jsArg(f.id)},this.value)`)}</label>`;
+      } else if(choices.length || f.defaultValue !== undefined){
         html += `<label><span>初期値</span><select onchange="applyPatch('field','${f.id}',{defaultValue:this.value || undefined})"><option value="">(未選択)</option>${defaultChoiceOptionsHtml(choices, f.defaultValue)}</select></label>`
           + `<p class="muted small">選択肢が他の項目で絞り込まれて、その中に初期値が無い時は、未選択になります。</p>`;
       }
@@ -8189,13 +8504,13 @@ const listFilterCustomValueOpen = new Set();
 function toggleListFilterCustomValue(id, checked){
   const f = findFrame('field', id); if(!f) return;
   if(checked){ if(!f.optionValue){ delete f.optionValue; listFilterCustomValueOpen.add(id); } }
-  else { delete f.optionValue; listFilterCustomValueOpen.delete(id); }
+  else { keepListDefaultsByLabel(f, () => { delete f.optionValue; }); listFilterCustomValueOpen.delete(id); }
   render();
 }
 function setListFilterOptionValue(id, value){
   const f = findFrame('field', id); if(!f) return;
-  if(value){ f.optionValue = value; }
-  else { delete f.optionValue; listFilterCustomValueOpen.add(id); }
+  keepListDefaultsByLabel(f, () => { if(value) f.optionValue = value; else delete f.optionValue; });
+  if(!value) listFilterCustomValueOpen.add(id);
   render();
 }
 function setListFilterDataList(id, dlId){
@@ -8354,7 +8669,7 @@ const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシー
 { "id": "sec_basic", "label": "基本情報", "columns": 4, "fields": [], "sets": [] }
 - columns: 横に並べる列数（1〜10）。fields と sets は、空でも必ず書く
 - 任意: "collapsible": true（折りたためる）、"initialCollapsed": true（最初は閉じる）
-- 任意: "imageArea": { "id": "img_basic" }（キャラクターの画像を置く場所。1カテゴリーに1つ）
+- 任意: "imageArea": { "id": "img_basic" }（キャラクターの画像を置く場所。1カテゴリーに1つ。"side": "right" で右に置く。"rows": 3 で、画像の横に並べる段数を決められる。無ければ、横幅いっぱいの項目まで）
 - 任意: "order": ["f_name", "set_items", "f_total"]（項目と表形式を混ぜて並べる順。無ければ、項目、表形式の順）
 
 # 項目（fields の中身）
@@ -8366,7 +8681,7 @@ const AI_PROMPT_SPEC = String.raw`あなたは、TRPGのキャラクターシー
 - 複数行の文字: "type": "multiline", "minRows": 3
 - 数値: "type": "number"　任意: "defaultValue": 0
 - チェックボックス: "type": "boolean"　任意: "defaultValue": true、"checkboxCount": 3（1つの欄に並べる数。計算ではチェックした数になる。この時の初期値は "defaultValue": [true, false, false]）
-- 選ぶ: "type": "list", "options": ["戦士", "術師"]　任意: "defaultValue"、"allowCustomInput": true（自由入力も可）、"randomButton": true（ランダムで選ぶボタン。同じ値を複数並べると出やすくなる）
+- 選ぶ: "type": "list", "options": ["戦士", "術師"]　任意: "defaultValue"、"allowCustomInput": true（自由入力も可。"defaultValue" に選択肢に無い文字も書ける）、"randomButton": true（ランダムで選ぶボタン。同じ値を複数並べると出やすくなる）
 - 自由な表: "type": "table"　任意: "defaultValue": "見出し1\t見出し2\n値1\t値2"
 
 ## 自動で決まる項目（"kind": "ref", "type": "number"。結果が文字でも "number"）
