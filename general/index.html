@@ -588,6 +588,69 @@
   .field-image-preview{ max-width:100%; max-height:180px; border-radius:6px; border:1px solid var(--line); display:block; object-fit:contain; background:var(--surface); }
   .field-image-actions{ display:flex; gap:6px; }
 
+  /* シートのデザイン(2026-12-24、利用者の依頼)。テンプレートごとに選ぶ、角と枠の見た目(SHEET_STYLES)。.sheetにクラスを付け、
+     シートの中だけに効かせる(ツールバー・設定パネル・小窓は変えない)。「標準(角丸)」はクラス無しで、これまでの見た目のまま。
+     色は配色の変数だけから作り、どのデザインでも「カテゴリー背景」「入力欄の背景」「枠線」を使う(要らない時は、作者が隣の色と同じ色にすれば消せる。
+     2026-12-24、利用者の方針)。枠を消す時も、線の太さは残して透明にし、入力欄の大きさ・文字の位置が変わらないようにする。 */
+  /* スクエア(角丸なし) */
+  .style-square :is(.frame-section, .frame-set, .field-value, .checkbox-frame, .checkbox-box, .category-image-frame, .field-image-preview, .set-schema-break, .set-col-frame, input, select, textarea, button){ border-radius:0; }
+  /* やわらか(角丸強め): 枠線・背景は標準と同じで、角だけを大きく丸める */
+  .style-soft .frame-section{ border-radius:22px; padding:20px; }
+  .style-soft :is(.frame-set, .category-image-frame, .field-image-preview, .set-col-frame, textarea){ border-radius:14px; }
+  .style-soft :is(.field-value, .checkbox-frame, input, select, button, .set-schema-break){ border-radius:12px; }
+  .style-soft .checkbox-box{ border-radius:8px; }
+  .style-soft .dl-tsv-table{ border-collapse:separate; border-spacing:0; border-radius:14px; overflow:hidden; border:1px solid var(--line); }
+  .style-soft .dl-tsv-table :is(td, th){ border-width:0 1px 1px 0; }
+  .style-soft .dl-tsv-table :is(td, th):last-child{ border-right-width:0; }
+  .style-soft .dl-tsv-table tr:last-child td{ border-bottom-width:0; }
+  .style-soft .dl-tsv-table th{ border-bottom-width:2px; }
+  /* 枠線の色をカテゴリー背景と同じにした(枠を消した)時のために、縞は標準(6%)より薄くして、縞の行の入力欄が背景に溶けないようにする */
+  .style-soft .set-row.is-alt :is(.set-cell, .set-row-actions, .set-row-label, .set-subline){ background:color-mix(in srgb, var(--surface), var(--text) 2.5%); }
+  .style-soft .set-row.is-alt:not(:has(.set-subline)) > :first-child{ border-radius:12px 0 0 12px; }
+  .style-soft .set-row.is-alt:not(:has(.set-subline)) > :last-child{ border-radius:0 12px 12px 0; }
+  /* フラット(用紙風): 枠線の箱を無くし、カテゴリーは「カテゴリー背景」の色の面で範囲を示す。見出しと入力欄は下線だけにする。
+     操作できる欄は、配色の「入力欄の背景」を敷いて実線の下線、自動計算などの欄は背景なしで点線の下線(2026-12-24、利用者が案から選択。
+     最初は実線と点線だけの差で、見分けにくかった)。閲覧専用の画面(.is-readonly)は区別が要らないので、すべて点線の下線
+     (空欄の場所が分かるように) */
+  .style-flat .frame-section{ border-color:transparent; border-radius:0; }
+  .style-flat .frame-section > .section-title, .style-flat .section-head{ border-bottom:2px solid var(--accent); padding-bottom:4px; }
+  .style-flat .frame-set{ background:transparent; border-radius:0; padding:10px 0; }
+  .style-flat :is(.field-value.ref-value, .checkbox-frame, input, select, textarea){
+    background-color:transparent; border-radius:0; border-color:transparent transparent var(--line);
+  }
+  .sheet.style-flat :is(.checkbox-frame, input, select, textarea){ background-color:var(--surface-2); }
+  .sheet.style-flat:not(.is-readonly) .dl-tsv-table td{ background-color:var(--surface-2); }
+  .style-flat .field-value.ref-value{ border-bottom-style:dotted; }
+  .style-flat.is-readonly :is(.field-value.ref-value, .checkbox-frame){ background-color:transparent; border-bottom:1px dotted var(--line); }
+  .style-flat .field-value.ref-value.is-broken-value{ border-color:var(--danger); border-style:solid; }
+  .style-flat :is(input, select, textarea):focus{ border-bottom-color:var(--accent); }
+  /* 欄の背景を透明にすると、選択肢の一覧がブラウザ既定の白になり文字が読めないことがあるため、一覧の色は明示する */
+  .style-flat select option{ background-color:var(--surface-2); color:var(--text); }
+  .style-flat :is(.checkbox-box, .category-image-frame, .field-image-preview, .set-col-frame, .set-schema-break, button){ border-radius:0; }
+  .style-flat .category-image-frame{ background:transparent; }
+  .style-flat .set-row :is(.set-cell, .set-row-actions, .set-row-label, .set-subline){ background:transparent; }
+  .style-flat .set-row :is(.set-cell.is-last-line, .set-subline.is-last-line, .set-row-actions, .set-row-label){ border-bottom:1px solid var(--line); }
+  .style-flat .dl-tsv-table :is(td, th){ background:transparent; border-width:0 0 1px; }
+  .sheet.style-flat .dl-tsv-table tbody tr{ background:transparent; }
+  .style-flat .dl-tsv-table th{ border-bottom-width:2px; }
+
+  /* 色の「なし」(NO_COLOR_CLASSES、2026-12-24)。入力枠は、欄の中だけ枠線の色の変数を差し替えるので、どのデザインでも同じ書き方で効く
+     (フォーカス・参照切れの枠は別の色なので、消えない) */
+  .sheet.no-surface{ --surface:var(--bg); }
+  .sheet.no-input-line :is(.field-value, .checkbox-frame, input, select, textarea){ --line:var(--surface); }
+  .sheet.no-outer-line .frame-section{ border-color:var(--surface); }
+
+  /* シートのフォント(2026-12-24、利用者の依頼)。見出し・項目名・項目内(入力欄と固定値の欄の中身)を、テンプレートごとに別々に選ぶ
+     (SHEET_FONTS)。「標準」はこれまでの書体のまま。編集画面の行の見出しの入力欄は、項目名に含める。ドット文字風は太さが1種類なので、合成の太字(字がつぶれる)にしない */
+  .sheet.has-font-body, .sheet.has-font-body .dl-tsv-table{ font-family:var(--sheet-font-body); }
+  .sheet.has-font-head :is(h1, h2, h3, h4){ font-family:var(--sheet-font-head); }
+  .sheet.no-bold-body{ font-synthesis:none; }
+  .sheet.no-bold-body :is(h1, h2, h3, h4){ font-synthesis:weight style; }
+  .sheet.no-bold-head :is(h1, h2, h3, h4){ font-synthesis:none; }
+  .sheet.has-font-field :is(.field-value, .dl-tsv-table td, select, textarea, input):not(.set-row-label *){ font-family:var(--sheet-font-field); font-synthesis:weight style; }
+  .sheet.no-bold-field :is(.field-value, .dl-tsv-table td, select, textarea, input):not(.set-row-label *){ font-synthesis:none; }
+  .sheet.has-font-field.is-font-field-standard .dl-tsv-table td{ font-family:'IBM Plex Mono',monospace; }
+
   /* edit mode */
   .mode-edit [data-frame-id]{ cursor:pointer; }
   .mode-edit [data-frame-id]:hover{ outline:2px dashed var(--accent); outline-offset:2px; }
@@ -684,6 +747,13 @@
   .color-row input[type="color"]{
     width:44px; height:32px; padding:2px; flex:0 0 auto; cursor:pointer;
   }
+  .color-row-side{ display:flex; align-items:center; gap:12px; }
+  .color-row-options{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px 16px; margin-bottom:12px; }
+  .color-row-side label.checkbox, .color-row-options label.checkbox{ margin:0; white-space:nowrap; }
+  .color-row input[type="color"]:disabled{ opacity:0.3; cursor:default; }
+  .sheet-style-group{ flex-direction:column; margin-bottom:18px; }
+  .sheet-font-rows{ margin:10px 0 18px; }
+  .sheet-font-rows select{ width:auto; min-width:11em; }
   .danger-btn{ color:var(--danger); border-color:var(--danger); }
   /* 共有は「リンクを知っている人なら誰でも見られる」という特別な操作
      (取り消しにくい・第三者に影響する)なので、他のボタンとは見た目を
@@ -1119,7 +1189,7 @@
   <h2>できること</h2>
   <dl>
     <dt>項目の配置と見た目</dt>
-    <dd>カテゴリーの中に項目を並べ、横幅や列の数、シートの色を変えられます。キャラクターの画像を置く場所も作れます。入力欄の前後に「Lv」「kg」のような文字を添えることもできます。</dd>
+    <dd>カテゴリーの中に項目を並べ、横幅や列の数、シートの色とデザイン（角や枠の見た目）、フォントを変えられます。キャラクターの画像を置く場所も作れます。入力欄の前後に「Lv」「kg」のような文字を添えることもできます。</dd>
     <dt>計算式</dt>
     <dd>能力値から修正値やHPを自動で計算します。割り算の切り上げ・切り捨ても選べます。</dd>
     <dt>リストから選ぶ・ランダムに決める</dt>
@@ -1171,6 +1241,7 @@
 
   <h2>更新履歴</h2>
   <ul class="about-history">
+    <li><time datetime="2026-12-24">2026/12/24</time>シートのデザイン（標準・スクエア・やわらか・フラット）と、見出し・項目名・項目内のフォントを選べるように変更。カテゴリー背景・入力枠・外枠を「なし」にできるように変更。横幅を決めた表形式で、改行の印が列の見出しに重なる不具合を修正</li>
     <li><time datetime="2026-12-15">2026/12/15</time>行数を固定した表形式で、初期値を行ごとに変えられるように変更。複数並べたチェックボックスと、データリストから選ぶ項目にも初期値を設定できるように変更。項目の設定で、入力例を初期値の上に表示。画像エリアを左右どちらにも置けるように変更し、画像の横に並べる段数を設定できるように変更。表形式に横幅を設定できるように変更。自由入力を許可した「リストから選ぶ」で、候補の一覧と初期値の入力に対応し、別の値を保存する設定でも表示文字が出るように修正</li>
     <li><time datetime="2026-12-14">2026/12/14</time>外部連携で、表形式の列のラベルの書き方（[見出し]・[項目名]）を変えられるように変更。チャットパレットの[ラベル名]の呼び方を[項目名]に変更（[ラベル名]も引き続き使えます）</li>
     <li><time datetime="2026-12-11">2026/12/11</time>「表示文字と別の値を保存する」のチェックが入らない不具合を修正。「出現確率の列」の呼び方を「出現頻度の列」に変更</li>
@@ -1274,6 +1345,33 @@ const DEFAULT_COLORS = {
   text: '#e7e9ed', muted: '#9aa1ac', accent: '#c99a4f',
   line: '#2e333e', danger: '#c9584f',
 };
+// シートのデザイン(角と枠の見た目、2026-12-24)。template.sheetStyleに、選んだキーを保存する。既定の「標準」は保存しない
+// (未設定・知らない値は、標準として描く)。画面に出すのは、ここにあるキーだけ(読み込んだ値をそのままクラス名に使わない)。
+const SHEET_STYLES = {
+  standard: '標準（角丸）',
+  square: 'スクエア（角丸なし）',
+  soft: 'やわらか（角丸強め）',
+  flat: 'フラット（用紙風）',
+};
+// シートのフォント(2026-12-24)。template.fontsの heading(見出し)・body(項目名。説明の文・列や行の見出し・前後の文字も含む)・field(項目内)に、選んだキーを保存する。
+// 見出し・項目名の「標準」と、項目内の「項目名と同じ」は保存しない(項目内の「標準」は、項目名と違う書体にする選択なので保存する)。
+// 標準以外は、選んだシートを表示した時だけGoogle Fontsから読み込む(loadSheetFonts)。読み込んだテンプレートの値は、
+// ここにあるキーかどうかを見るだけで、そのままCSSやURLに使わない。どれも、かなとJIS第1・第2水準の漢字がすべて入っている。
+// 足す時は、日本語の字と記号の有無を確かめ、太さ(query)は使う400と太字だけにする。
+const SHEET_FONTS = {
+  standard: { label: '標準' },
+  gothic: { label: 'ゴシック', family: `'Noto Sans JP',sans-serif`, query: 'Noto+Sans+JP:wght@400..700' },
+  mincho: { label: '明朝', family: `'Noto Serif JP',serif`, query: 'Noto+Serif+JP:wght@400..700' },
+  maru: { label: '丸ゴシック', family: `'Zen Maru Gothic',sans-serif`, query: 'Zen+Maru+Gothic:wght@400;700' },
+  hand: { label: '手書き風', family: `'Klee One',sans-serif`, query: 'Klee+One:wght@400;600' },
+  dot: { label: 'ドット文字風', family: `'DotGothic16',sans-serif`, query: 'DotGothic16', noBold: true },
+};
+// 選ぶ場所。initial: 何も保存していない時の選択。same: 「〜と同じ」('same')の表示名(1つ上の場所と同じ書体にする)
+const SHEET_FONT_PARTS = {
+  heading: { label: '見出し', cls: 'head', initial: 'standard' },
+  body: { label: '項目名', cls: 'body', initial: 'standard', same: '見出しと同じ' },
+  field: { label: '項目内', cls: 'field', initial: 'same', same: '項目名と同じ' },
+};
 const COLOR_VAR_MAP = {
   bg: '--bg', surface: '--surface', surface2: '--surface-2',
   text: '--text', muted: '--muted', accent: '--accent',
@@ -1296,6 +1394,11 @@ const COLOR_LABELS = {
 // コントラストが崩れる(暗背景用に選んだ明るい色は白背景では逆に薄すぎて
 // 読めない、等)ため、白背景側で改めてコントラストを確保できる値を
 // 個別に選び直している。
+// 「なし」の選択(2026-12-24、利用者の依頼)。値は.sheetに付けるクラス。template.noColorsに { surface:true } のように保存する。
+// - surface: カテゴリー背景をページ背景と同じ色に
+// - inputLine: 入力欄・固定値の欄の枠を、カテゴリー背景と同じ色に / outerLine: カテゴリーの外枠を、カテゴリー背景と同じ色に
+// 元の色はtemplate.colorsに残し(チェックを外すと戻る)、シートの中(.sheet)だけに効かせる。区切り線・表の罫線は、いつも「枠線」の色
+const NO_COLOR_CLASSES = { surface: 'no-surface', inputLine: 'no-input-line', outerLine: 'no-outer-line' };
 const COLOR_PRESETS = {
   gold: { label: 'ダーク+ゴールド(既定)', colors: { ...DEFAULT_COLORS } },
   whiteBrown: {
@@ -3145,6 +3248,7 @@ function render(opts){
   ccfoliaRenderRows = undefined; ccfoliaRenderSetRows = undefined; ccfoliaRowMap = null;
   applyTemplateColors(false);
   app.querySelectorAll('textarea').forEach(autoResizeTextarea);
+  loadSheetFonts();
   syncSetColumnFrames();
   restoreFocus();
   const newPanel = app.querySelector('.panel-pane');
@@ -3875,7 +3979,7 @@ function renderToolbar(){
     ${randomAllButtonHtml()}
     ${ccfoliaSetupActive() ? '' : `<button onclick="toggleDataListModal()">データリストを編集</button>
     <button onclick="toggleRefListModal()">参照を一覧で確認</button>
-    <button class="${state.colorPanelOpen ? 'share-btn' : ''}" onclick="toggleColorPanel()">シートの色を変更</button>
+    <button class="${state.colorPanelOpen ? 'share-btn' : ''}" onclick="toggleColorPanel()">シートのデザインを変更</button>
     <button onclick="toggleAiConsult()">AIに相談する</button>`}
     ${ccfoliaToolbarButtonHtml()}
   </div>
@@ -3997,7 +4101,10 @@ function renderSheet(){
   const addBtn = state.mode === 'edit' ? `<button class="add-frame-btn" onclick="addSection()">+ カテゴリーを追加</button>` : '';
   const isCharacterScreen = state.screen === 'characterEditor' || state.screen === 'characterView';
   const authorNote = isCharacterScreen ? renderTemplateAuthorNote() : '';
-  return `<div class="sheet">${sections}${addBtn}${authorNote}</div>`;
+  const style = sheetStyleOf(state.template);
+  const font = sheetFontAttrs(state.template);
+  const noColorCls = Object.keys(NO_COLOR_CLASSES).filter(k => isNoColor(state.template, k)).map(k => ' ' + NO_COLOR_CLASSES[k]).join('');
+  return `<div class="sheet${style === 'standard' ? '' : ` style-${style}`}${font.cls}${noColorCls}${isCharacterScreen && state.readOnly ? ' is-readonly' : ''}"${font.style ? ` style="${font.style}"` : ''}>${sections}${addBtn}${authorNote}</div>`;
 }
 // カテゴリー(旧:大枠)は、指定した列数のグリッドにインプット(小枠)を
 // 直接並べる。以前あった「中枠」による入れ子は廃止し、代わりに
@@ -4495,9 +4602,10 @@ function openCombo(input, filtering){
     d.id = 'combo-item-' + i; d.setAttribute('role', 'option'); d.dataset.i = i; d.textContent = l;
     pop.appendChild(d);
   });
-  // 一覧は<body>の直下なので、欄の所で効いている配色を写す
+  // 一覧は<body>の直下なので、欄の所で効いている配色とフォントを写す
   const cs = getComputedStyle(input);
   for(const v of ['--surface-2', '--text', '--accent', '--line']) pop.style.setProperty(v, cs.getPropertyValue(v));
+  pop.style.fontFamily = cs.fontFamily;
   pop.addEventListener('mousedown', e => e.preventDefault());   // 欄からフォーカスを外さない
   pop.addEventListener('click', e => { const d = e.target.closest('.combo-item'); if(d) chooseCombo(Number(d.dataset.i)); });
   document.body.appendChild(pop);
@@ -5149,7 +5257,9 @@ function renderSetFixedEditTable(set){
   const rowsHtml = rows.map((row, idx) => renderSetRow(set, row, idx, rows.length)).join('');
   // 改行のある表は、2段目以降が各行の間に入って列が途切れるので、列を囲む1つの枠は使わない(見出し・セルがそれぞれ枠を持つ)
   const framed = setLinesOf(set).length === 1;
-  return `<div class="set-table-wrap"><div class="set-table${framed ? ' set-table-framed' : ''}" style="grid-template-columns:${colTemplate}"><div class="set-table-header">${headerCells}</div>${rowsHtml}</div></div>${setBreakChipsHtml(set)}`;
+  // 表と改行の印は、1つの箱にまとめる。横幅を決めた表形式(.frame-set-span)は、見出しと本体の2行だけのsubgridなので、
+  // 別々に出すと、改行の印が入る行が無く、列の見出しに重なる(2026-12-24)
+  return `<div><div class="set-table-wrap"><div class="set-table${framed ? ' set-table-framed' : ''}" style="grid-template-columns:${colTemplate}"><div class="set-table-header">${headerCells}</div>${rowsHtml}</div></div>${setBreakChipsHtml(set)}</div>`;
 }
 // 選んだ列(実線)・マウスを指した列(破線)を、見出しから最後の行まで通る1つの枠で囲む(2026-10-31。CSSの.set-col-frameの説明参照)。
 // 枠は、表(.set-table-framed、position:relative)の中の絶対配置の箱で、表の横スクロールに付いて動く。大きさは、その列の見出しと
@@ -5193,6 +5303,12 @@ window.addEventListener('resize', () => {
   requestAnimationFrame(() => { setColFrameResizePending = false; syncSetColumnFrames(); });
 });
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncSetColumnFrames());
+// シートのフォントは、描画の後から届く(字の範囲ごとに、何回かに分かれる)。字の幅が変わるので、複数行の欄の高さと列の枠を合わせ直す
+if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => {
+  if(!document.querySelector('.sheet[class*="has-font-"]')) return;
+  document.querySelectorAll('#app textarea').forEach(autoResizeTextarea);
+  syncSetColumnFrames();
+});
 // 改行は、位置が分かるように「直前の項目の名前」を添えて並べる
 function setBreakChipsHtml(set){
   const chips = [];
@@ -7339,25 +7455,112 @@ function applyColorPreset(presetKey){
   state.template.colors = { ...preset.colors };
   render();
 }
+function isNoColor(tpl, key){ return !!(tpl && tpl.noColors && tpl.noColors[key] === true && Object.hasOwn(NO_COLOR_CLASSES, key)); }
+function setNoColor(key, on){
+  if(!Object.hasOwn(NO_COLOR_CLASSES, key)) return;
+  const next = {};
+  Object.keys(NO_COLOR_CLASSES).forEach(k => { if(k === key ? on : isNoColor(state.template, k)) next[k] = true; });
+  if(Object.keys(next).length) state.template.noColors = next; else delete state.template.noColors;
+  render();
+}
 function updateTemplateColor(key, value){
   if(!state.template.colors) state.template.colors = {};
   state.template.colors[key] = value;
   render();
+}
+// テンプレートの、シートのデザイン(SHEET_STYLESのキー)
+function sheetStyleOf(tpl){
+  const v = tpl && tpl.sheetStyle;
+  return typeof v === 'string' && Object.hasOwn(SHEET_STYLES, v) ? v : 'standard';
+}
+function setSheetStyle(key){
+  if(!Object.hasOwn(SHEET_STYLES, key)) return;
+  if(key === 'standard') delete state.template.sheetStyle; else state.template.sheetStyle = key;
+  render();
+}
+// テンプレートの、シートのフォント。part: SHEET_FONT_PARTSのキー。返すのは、SHEET_FONTSのキーか'same'
+function isSheetFontChoice(part, key){
+  return typeof key === 'string' && (Object.hasOwn(SHEET_FONTS, key) || (key === 'same' && !!SHEET_FONT_PARTS[part].same));
+}
+function sheetFontOf(tpl, part){
+  const v = tpl && tpl.fonts && tpl.fonts[part];
+  return isSheetFontChoice(part, v) ? v : SHEET_FONT_PARTS[part].initial;
+}
+function setSheetFont(part, key){
+  if(!Object.hasOwn(SHEET_FONT_PARTS, part) || !isSheetFontChoice(part, key)) return;
+  const fonts = {};
+  Object.keys(SHEET_FONT_PARTS).forEach(p => {
+    const v = p === part ? key : sheetFontOf(state.template, p);
+    if(v !== SHEET_FONT_PARTS[p].initial) fonts[p] = v;
+  });
+  if(Object.keys(fonts).length) state.template.fonts = fonts; else delete state.template.fonts;
+  render();
+}
+// .sheetに付けるクラスと、style属性に書く変数。何も選んでいなければ、どちらも空
+function sheetFontAttrs(tpl){
+  let cls = '', style = '';
+  Object.entries(SHEET_FONT_PARTS).forEach(([part, { cls: name, initial }]) => {
+    let key = sheetFontOf(tpl, part);
+    if(key === initial) return;
+    // 項目名の「見出しと同じ」。見出しが標準なら、見出しの標準の書体(明朝系)にする
+    const asHeading = part === 'body' && key === 'same';
+    if(asHeading) key = sheetFontOf(tpl, 'heading');
+    const font = SHEET_FONTS[key];
+    cls += ` has-font-${name}${font.noBold ? ` no-bold-${name}` : ''}${key === 'standard' ? ` is-font-${name}-standard` : ''}`;
+    style += `--sheet-font-${name}:${font.family || (asHeading ? `'Fraunces',serif` : `'Inter',sans-serif`)};`;
+  });
+  return { cls, style };
+}
+// 画面に出ているシートが使うフォントだけを、Google Fontsから読み込む(1種類につき1回)。読み込みに失敗しても、
+// 端末のフォントで表示される。シートの無い画面・標準だけのシートでは、何も読み込まない
+function loadSheetFonts(){
+  if(!document.querySelector('.sheet[class*="has-font-"]')) return;
+  Object.keys(SHEET_FONT_PARTS).forEach(part => {
+    const key = sheetFontOf(state.template, part);
+    if(!SHEET_FONTS[key] || !SHEET_FONTS[key].query || document.getElementById(`sheet-font-${key}`)) return;
+    const link = document.createElement('link');
+    link.id = `sheet-font-${key}`;
+    link.rel = 'stylesheet';
+    link.referrerPolicy = 'no-referrer';
+    link.href = `https://fonts.googleapis.com/css2?family=${SHEET_FONTS[key].query}&display=swap`;
+    document.head.appendChild(link);
+  });
 }
 function renderColorPanel(){
   const colors = resolveTemplateColors();
   const presetButtons = Object.entries(COLOR_PRESETS).map(([key, preset]) =>
     `<button onclick="applyColorPreset('${key}')">${esc(preset.label)}</button>`
   ).join('');
-  const colorRows = Object.keys(DEFAULT_COLORS).map(key => `
-    <label class="color-row">
-      <span>${esc(COLOR_LABELS[key])}</span>
-      <input type="color" value="${escAttr(colors[key])}" onchange="updateTemplateColor('${key}',this.value)">
-    </label>
-  `).join('');
+  const noColorToggle = (key, label, name) =>
+    checkboxToggleHtml(isNoColor(state.template, key), `onchange="setNoColor('${key}',this.checked)"${name ? ` aria-label="${escAttr(name)}"` : ''}`, label);
+  const colorRows = Object.keys(DEFAULT_COLORS).map(key => {
+    const off = key === 'surface' && isNoColor(state.template, 'surface');
+    const input = `<input type="color" value="${escAttr(colors[key])}" aria-label="${escAttr(COLOR_LABELS[key])}" ${off ? 'disabled' : ''} onchange="updateTemplateColor('${key}',this.value)">`;
+    const toggle = key === 'surface' ? noColorToggle('surface', 'なし', 'カテゴリー背景をなしにする') : '';
+    const below = key === 'line' ? `<div class="color-row-options">${noColorToggle('inputLine', '入力枠なし')}${noColorToggle('outerLine', '外枠なし')}</div>` : '';
+    return `<div class="color-row"><span>${esc(COLOR_LABELS[key])}</span><div class="color-row-side">${toggle}${input}</div></div>${below}`;
+  }).join('');
+  const currentStyle = sheetStyleOf(state.template);
+  const styleRadios = Object.entries(SHEET_STYLES).map(([key, label]) =>
+    radioToggleHtml('sheet-style', key === currentStyle, `onchange="setSheetStyle('${key}')"`, esc(label))
+  ).join('');
+  const fontRows = Object.entries(SHEET_FONT_PARTS).map(([part, { label, same }]) => {
+    const current = sheetFontOf(state.template, part);
+    const choices = Object.entries(SHEET_FONTS).map(([key, font]) => [key, font.label]);
+    if(same) choices.unshift(['same', same]);
+    const options = choices.map(([key, text]) =>
+      `<option value="${key}"${key === current ? ' selected' : ''}>${esc(text)}</option>`).join('');
+    return `<label class="color-row"><span>${label}</span><select onchange="setSheetFont('${part}',this.value)">${options}</select></label>`;
+  }).join('');
   return `<div class="panel-pane">
-    <div class="panel-head"><strong>色を変更</strong><button class="icon-btn" onclick="toggleColorPanel()">×</button></div>
+    <div class="panel-head"><strong>デザインを変更</strong><button class="icon-btn" onclick="toggleColorPanel()">×</button></div>
     <div class="panel-body">
+      <h4>角と枠</h4>
+      <div class="radio-group sheet-style-group">${styleRadios}</div>
+      <h4>フォント</h4>
+      <p class="muted small">「項目内」は、入力欄と固定値の欄の中身です。</p>
+      <div class="sheet-font-rows">${fontRows}</div>
+      <h4>色</h4>
       <p class="muted small">用意されたパターンから選ぶか、下の各項目を個別に調整できます。</p>
       <div class="color-presets">${presetButtons}</div>
       <div class="color-rows">${colorRows}</div>
